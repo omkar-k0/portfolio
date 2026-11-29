@@ -5,7 +5,6 @@ export const SITE = {
   pitch: "I build AI systems that know when they're unsure.",
   role: 'M.Sc. student, data and applied AI',
   tagline: 'M.Sc. student, data and applied AI, seeking a working student role',
-  aiUse: 'I design, test and review all code. I use Claude Code as a pair programmer.',
   location: 'Essen, Germany',
   study: 'M.Sc. Big Data & Business Analytics, FOM',
   availability: 'Available now · 20 h/week',
