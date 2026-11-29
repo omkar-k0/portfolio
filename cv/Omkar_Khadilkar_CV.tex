@@ -1,7 +1,12 @@
-% Source of public/cv/Omkar_Khadilkar_CV.pdf (master CV, two pages).
-% Every number here must match src/data/projects.ts, the case studies and AUDIT.md.
-% Role variants (one page each) live in cv/variants/ and are cut from this file.
-% Build: cd cv && pdflatex Omkar_Khadilkar_CV.tex && cp Omkar_Khadilkar_CV.pdf ../public/cv/
+% Master CV, German format (two pages). Facts must match src/data/projects.ts, the case studies and AUDIT.md.
+%
+% Two builds from this one file:
+%   Public (website: no photo, no street address, no date of birth):
+%     cd cv && pdflatex Omkar_Khadilkar_CV.tex && cp Omkar_Khadilkar_CV.pdf ../public/cv/
+%   Private (applications only, never committed): needs cv/private/details.tex and the photo it names
+%     cd cv && pdflatex -jobname=Omkar_Khadilkar_CV_private "\def\cvprivate{}\input{Omkar_Khadilkar_CV}"
+% cv/private/ is gitignored. Template: cv/private-details.example.tex
+% Role variants (one page each): cv/variants/build.py
 \documentclass[11pt,a4paper,roman]{moderncv}
 
 \moderncvstyle{classic}
@@ -13,23 +18,30 @@
 \usepackage[scale=0.86]{geometry}
 \setlength{\hintscolumnwidth}{2.8cm}
 
-\renewcommand*{\addresssymbol}{Location: }
+\renewcommand*{\addresssymbol}{Address: }
 \renewcommand*{\mobilephonesymbol}{Phone: }
 \renewcommand*{\emailsymbol}{Email: }
 \renewcommand*{\homepagesymbol}{Web: }
 \renewcommand*{\linkedinsocialsymbol}{LinkedIn: }
 \renewcommand*{\githubsocialsymbol}{GitHub: }
+\renewcommand*{\bornsymbol}{Born: }
 
 \firstname{Omkar Deepak}
 \familyname{Khadilkar}
-\title{M.Sc. student, data and applied AI, seeking a working student role\\I build AI systems that know when they're unsure}
-\address{Essen, NRW, Germany}{}{}
+\title{M.Sc. student, Big Data and Business Analytics\\Working student, data and applied AI}
 \mobile{+49 155 65924087}
 \email{omkarkhadilkar8@gmail.com}
 \homepage{omkarkhadilkar.dev}
 \social[linkedin][www.linkedin.com/in/omkar-khadilkar/]{linkedin.com/in/omkar-khadilkar}
 \social[github][github.com/omkar-k0]{github.com/omkar-k0}
-\extrainfo{Nationality: Indian \textbar{} Available now, 20 hours a week, on site or remote}
+\newcommand{\cvplace}{Essen}
+\newcommand{\cvdate}{November 2026}  % update when you send
+\ifdefined\cvprivate
+  \input{private/details.tex}  % sets \address, \born, \photo
+\else
+  \address{Essen, NRW, Germany}{}{}
+\fi
+\extrainfo{Nationality: Indian\\Work permit: student residence permit to 10/2027, 20 h/week allowed\\Available now, 20 hours a week, on site or remote}
 
 \begin{document}
 
@@ -37,15 +49,14 @@
 \vspace{-1.5em}
 
 \section{Profile}
-\cvitem{}{M.Sc. student in Big Data and Business Analytics at FOM Essen (average grade 1.8) with a B.Tech. in Electronics \& Telecommunication Engineering. I build data pipelines and AI systems that report how sure they are: simple rules settle the clear cases, an AI model looks only at the unclear rest, and every answer carries a confidence score and its source. Each project below is scored against hand labels or planted errors, and every number links to a case study on omkarkhadilkar.dev. Student visa valid to October 2027, 20 hours a week allowed.}
+\cvitem{}{M.Sc. student in Big Data and Business Analytics at FOM Essen (average grade 1.8) with a B.Tech. in Electronics \& Telecommunication Engineering and work experience in patents, process automation and project management. I build data pipelines and AI systems that state how sure they are: rules settle the clear cases, an AI model handles only the unclear rest, and every answer carries a confidence score and its source. Results: 97.9\% accuracy on 188 blind hand labels (Guidance Reconciliation Engine), 584 of 586 planted data errors caught (fuelcycle), exact root cause for 72.9\% of 48 unseen pipeline failures (faultline).}
 
-\section{Skills}
-\cvitem{Programming}{Python (pandas, NumPy, scikit-learn, statsmodels, linearmodels, LightGBM), SQL, TypeScript, JavaScript}
-\cvitem{AI \& NLP}{Confidence-gated LLM pipelines, structured output with citations, calibration, conformal prediction, FinBERT, Claude API}
-\cvitem{Data}{dbt Core, DuckDB, PostgreSQL, Parquet, sqlglot lineage, data quality checks, SEC EDGAR and XBRL data}
-\cvitem{Statistics}{Panel regression (fixed and random effects, robust standard errors), hypothesis testing, evaluation against baselines}
-\cvitem{Tools}{Git, GitHub Actions, pytest, Playwright, Jupyter, Next.js, Astro, Vercel, Claude Code, LaTeX}
-\cvitem{Languages}{English: fluent (C1, IELTS 7.5) \textbar{} German: beginner (A1), learning \textbar{} Marathi: native}
+\section{Experience}
+\cventry{04/2026 -- 09/2026}{Operations Working Student}{Picnic GmbH}{NRW, Germany}{}{Night-shift logistics in a metric-driven operation, 14 hours a week alongside full-time study.}
+\cventry{02/2025 -- 08/2025}{Junior Project Manager}{Chirasthayi Technology}{Pune, India}{}{Client software development projects.}
+\cventry{09/2024 -- 02/2025}{Process Automation}{Law practice (panel lawyer for about 25 banks)}{Jalgaon, India}{}{
+Built document extraction, scrapers for 7/12 land records and other government documents, and a bot that fills GRAS fee receipts.}
+\cventry{06/2024 -- 08/2024}{Patent Engineer}{Krishna \& Saurastri}{Mumbai, India}{}{}
 
 \section{Education}
 \cventry{10/2025 -- Present}{M.Sc. Big Data and Business Analytics}{FOM University of Applied Sciences}{Essen}{}{Average grade 1.8 so far (49 of 120 ECTS). Information Security 1.0, Big Data Analytics 1.3, Area of Application: Business Analytics 1.3, Big Data Architecture \& Infrastructure 1.7, Decision Focused Management 1.7.}
@@ -54,40 +65,35 @@
 \section{Projects}
 \cventry{11/2026}{faultline: reliability assistant for dbt pipelines}{open source}{github.com/omkar-k0/faultline}{}{
 \begin{itemize}
-  \item Finds why a dbt pipeline broke: groups failed tests and anomalies by lineage, tests each suspected cause against the data, and says ``not confirmed'' when none holds.
-  \item Fault-injection benchmark: 192 incidents, 8 fault types, 4 dbt projects, sealed held-out split.
-  \item On the sealed test, scored once: exact root cause for 72.9\% of 48 incidents, 3 wrong, 1 false alarm in 10 healthy runs (dev: 89.6\%, 0 wrong; raw logs to a local LLM: 0\%).
-  \item Stack: Python, dbt Core, DuckDB, sqlglot.
+  \item Built an assistant that finds why a dbt pipeline broke: it traces failures by lineage, tests each suspected cause against the data, and says ``not confirmed'' when none holds.
+  \item Built a fault-injection benchmark to score it: 192 incidents, 8 fault types, 4 dbt projects, sealed held-out split.
+  \item On the sealed test, scored once: exact root cause for 72.9\% of 48 incidents, 3 wrong, 1 false alarm in 10 healthy runs (raw logs to a local LLM: 0\%).
 \end{itemize}}
 \cventry{11/2026}{fuelcycle: fuel price data pipeline}{open source}{github.com/omkar-k0/fuelcycle}{}{
 \begin{itemize}
-  \item Pipeline over 3.3M real French fuel price changes; each record kept or rejected with a stated reason.
-  \item Data quality gate scored by planting known errors: 584 of 586 caught (99.7\%).
-  \item Next-day forecast that answers only when it is sure (conformal prediction).
-  \item Stack: Python, DuckDB, dbt, Parquet, LightGBM, GitHub Actions.
+  \item Built a pipeline over 3.3M real French fuel price changes that keeps or rejects each record with a stated reason.
+  \item Scored the data quality gate by planting known errors: 584 of 586 caught (99.7\%).
+  \item Added a next-day price forecast that answers only when it is sure (conformal prediction).
 \end{itemize}}
 \cventry{10/2026}{Guidance Reconciliation Engine}{live demo}{github.com/omkar-k0/guidance-reconciliation-engine}{}{
 \begin{itemize}
-  \item Checks whether companies met the revenue guidance they gave, from 185 SEC releases of 11 companies.
+  \item Checks whether companies met their revenue guidance, from 185 SEC releases of 11 companies.
   \item Rules settle 181 of 188 items; an LLM decides the other 7 and must quote the filing, or answers ``unverifiable''.
-  \item 97.9\% (184 of 188) against blind hand labels, baseline 91.5\%; all 110 high-confidence calls right.
-  \item Stack: Python, SEC EDGAR and XBRL, Claude Haiku, Vercel.
+  \item 97.9\% (184 of 188) correct against blind hand labels, baseline 91.5\%; all 110 high-confidence calls right.
 \end{itemize}}
 \cventry{10/2026}{Werkbank: order routing for furniture workshops}{live demo}{github.com/omkar-k0/werkbank}{}{
 \begin{itemize}
-  \item Routes free-text orders in English or German to the right workshop; a calibrated confidence gate sends unsure orders to a person.
+  \item Built a router that sends free-text orders in English or German to the right workshop; a calibrated confidence gate sends unsure orders to a person.
   \item On 60 hand-written requests: 40\% routed automatically at 95.8\% accuracy (23 of 24), 23\% sent to review.
-  \item Stack: TypeScript, Next.js, PostgreSQL, installable web app (EN/DE).
 \end{itemize}}
 \cventry{09/2026}{Sustainability Commitment Classifier}{rule-based NLP}{omkarkhadilkar.dev/work/sustainability}{}{
 \begin{itemize}
-  \item Extracts 1,562 climate commitments from sustainability reports of five German companies; 7.7\% (120) give both a number and a target year.
-  \item Stack: Python, pdfplumber, regular expressions, pytest.
+  \item Extracted 1,562 climate commitments from sustainability reports of five German companies; found that 7.7\% (120) give both a number and a target year.
 \end{itemize}}
 \cventry{06/2026}{Capital Structure of DAX 40 Firms}{FOM term paper, team of four, grade 1.3}{}{}{
 \begin{itemize}
   \item Panel of 127 company-years from 32 non-financial DAX 40 firms, built in Python from Yahoo Finance data. My part: regression modelling, write-up and final edits.
-  \item More profitable firms carry less debt in all 4 models ($p = 0.09$ with year effects; $p = 0.004$ within firms).
+  \item Found that more profitable firms carry less debt in all 4 models ($p = 0.09$ with year effects; $p = 0.004$ within firms).
 \end{itemize}}
 \cventry{06/2026}{ESG Rating Changes and Corporate Bond Spreads}{FOM project, team of four}{github.com/krakmo1/esg-bond-spreads}{}{
 \begin{itemize}
@@ -95,13 +101,23 @@
   \item A change in ESG rating moved bond spreads in 0 of 3 models; credit rating and the ECB tightening regime explain most of the spread.
 \end{itemize}}
 
-\section{Experience}
-\cventry{04/2026 -- 09/2026}{Operations Working Student}{Picnic GmbH}{NRW, Germany}{}{Night-shift logistics in a metric-driven operation (14 h/week), alongside full-time study.}
+\section{Skills}
+\cvitem{Programming}{Python (pandas, NumPy, scikit-learn, statsmodels, linearmodels, LightGBM), SQL, TypeScript, JavaScript}
+\cvitem{AI \& NLP}{Confidence-gated LLM pipelines, structured output with citations, calibration, conformal prediction, FinBERT, Claude API}
+\cvitem{Data}{dbt Core, DuckDB, PostgreSQL, Parquet, sqlglot lineage, data quality checks, SEC EDGAR and XBRL data}
+\cvitem{Statistics}{Panel regression (fixed and random effects, robust standard errors), hypothesis testing, evaluation against baselines}
+\cvitem{Tools}{Git, GitHub Actions, pytest, Playwright, Jupyter, Next.js, Astro, Vercel, Claude Code, LaTeX}
+
+\section{Languages}
+\cvitem{}{English: fluent (C1, IELTS 7.5) \textbar{} German: beginner (A1), learning \textbar{} Marathi: native}
 
 \section{Certificates and events}
 \cventry{11/2026}{Claude Code 101; Claude Code in Action}{Anthropic Academy}{}{}{}
 \cventry{since 09/2026}{Associate AI Engineer for Developers (track in progress)}{DataCamp}{}{}{}
-\cventry{10/2026}{Future Career Festival (attended)}{WHU}{D\"usseldorf}{}{}
-\cventry{11/2026}{Company visit with FOM}{Henkel}{D\"usseldorf}{}{}
+\cvitem{10--11/2026}{Future Career Festival, WHU (attended); Henkel company visit with FOM; both D\"usseldorf}
+
+
+\vspace{0.8em}
+\cvitem{}{\cvplace, \cvdate \hfill Omkar Deepak Khadilkar}
 
 \end{document}
