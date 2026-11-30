@@ -13,6 +13,7 @@
 \moderncvcolor{black}
 \moderncvicons{marvosym}
 \renewcommand*{\titlefont}{\large\mdseries\slshape}
+\renewcommand*{\namefont}{\fontsize{30}{34}\mdseries\upshape}
 \usepackage[utf8]{inputenc}
 \usepackage{mathptmx}
 \usepackage[scale=0.86]{geometry}
@@ -34,14 +35,15 @@
 \homepage{omkarkhadilkar.dev}
 \social[linkedin][www.linkedin.com/in/omkar-khadilkar/]{linkedin.com/in/omkar-khadilkar}
 \social[github][github.com/omkar-k0]{github.com/omkar-k0}
+\providecommand{\cvroot}{../}  % variants set this to ../
 \newcommand{\cvplace}{Essen}
 \newcommand{\cvdate}{November 2026}  % update when you send
 \ifdefined\cvprivate
-  \input{../private/details.tex}  % sets \address, \born, \photo
+  \input{\cvroot private/details.tex}  % sets \address, \born, \photo, \cvsignaturefile
 \else
   \address{Essen, NRW, Germany}{}{}
 \fi
-\extrainfo{Nationality: Indian\\Work permit: student residence permit to 10/2027, 20 h/week allowed\\Available now, 20 hours a week, on site or remote}
+\extrainfo{Nationality: Indian}
 
 \begin{document}
 
@@ -90,12 +92,19 @@ Built document extraction, scrapers for 7/12 land records and other government d
 \cvitem{Programming}{Python (pandas, NumPy, scikit-learn, statsmodels, linearmodels, LightGBM), SQL, TypeScript, JavaScript}
 \cvitem{AI \& NLP}{Confidence-gated LLM pipelines, structured output with citations, calibration, conformal prediction, FinBERT, Claude API}
 
-\section{Languages and certificates}
-\cvitem{}{English: fluent (C1, IELTS 7.5) \textbar{} German: beginner (A1), learning \textbar{} Marathi: native}
+\section{Languages, certificates, work permit}
+\cvitem{Languages}{English: fluent (C1, IELTS 7.5) \textbar{} German: beginner (A1), learning \textbar{} Marathi: native}
+\cvitem{Certificates}{Claude Code 101; Claude Code in Action, Anthropic Academy (11/2026)}
 
-\cvitem{Certificates}{Claude Code 101 and Claude Code in Action, Anthropic Academy (11/2026)}
 
-\vspace{0.8em}
-\cvitem{}{\cvplace, \cvdate \hfill Omkar Deepak Khadilkar}
+\cvitem{Work permit}{Student residence permit to 10/2027; up to 20 hours a week allowed}
+
+\vspace{0.6em}
+\noindent\hspace{\hintscolumnwidth}\hspace{\separatorcolumnwidth}%
+\begin{minipage}[b]{0.45\textwidth}\cvplace, \cvdate\end{minipage}\hfill
+\begin{minipage}[b]{0.35\textwidth}\centering
+\ifdefined\cvsignaturefile\includegraphics[height=1.3cm]{\cvsignaturefile}\\[-2pt]\fi
+\rule{\linewidth}{0.4pt}\\Omkar Deepak Khadilkar
+\end{minipage}
 
 \end{document}
