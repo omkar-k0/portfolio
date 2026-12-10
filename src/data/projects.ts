@@ -172,7 +172,7 @@ export const flagships: Flagship[] = [
       problem: 'A furniture shop gets orders as messages and has to send each one to the right workshop: carpentry, upholstery, paint or metal. This tool reads the order and sends it on.',
       count: '23 of 24',
       shot: { src: '/shots/werkbank-review.webp', alt: 'The Werkbank review queue: orders the system was unsure about, each with the reason, its best guesses with percentages, and one button per workshop', width: 1380, height: 819 },
-      slots: { how: { href: '/work/werkbank/' }, try: { href: 'https://werkbank-gamma.vercel.app' }, code: { href: 'https://github.com/omkar-k0/werkbank' } },
+      slots: { how: { href: '/work/werkbank/' }, try: { href: 'https://werkbank-gamma.vercel.app' }, code: { href: 'https://github.com/omkar-k0/werkbank-demo' } },
       dots: { total: 24, hit: 23, cols: 12 },
       countLabel: 'orders it handled alone went to the right workshop',
       compare: 'Deciding all 60 itself, it would get 53 right.',
@@ -186,7 +186,7 @@ export const flagships: Flagship[] = [
     },
     links: [
       { label: 'Live', href: 'https://werkbank-gamma.vercel.app' },
-      { label: 'Repo', href: 'https://github.com/omkar-k0/werkbank' },
+      { label: 'Repo', href: 'https://github.com/omkar-k0/werkbank-demo' },
     ],
   },
   {
