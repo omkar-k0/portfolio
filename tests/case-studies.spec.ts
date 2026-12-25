@@ -6,8 +6,6 @@ import { caseStudies } from '../src/data/projects';
 const slug = (href: string) => href.split('/')[2];
 // The five Case studies written before #7 keep their own section names; the checks below are for the new ones.
 const EARLIER = new Set(['guidance-reconciliation-engine', 'faultline', 'werkbank', 'fuelcycle', 'portfolio']);
-// A Case study whose repository has no screenshot of the product shows a labelled diagram instead; tests/trackpad.spec.ts checks that figure.
-const DIAGRAM_ONLY = new Set(['wireless-trackpad']);
 const NEW = caseStudies.filter((c) => !EARLIER.has(slug(c.href)));
 
 test('every on-site link to a project opens a real page', async ({ page, request }) => {
@@ -60,11 +58,11 @@ for (const c of NEW) {
     });
 
     test('shows a captioned screenshot', async ({ page }) => {
-      test.skip(DIAGRAM_ONLY.has(slug(c.href)), 'no product screenshot exists; covered by trackpad.spec.ts');
       await page.goto(c.href);
       const fig = page.locator('figure:has(img[src*="/shots/"])').first();
       await expect(fig).toHaveCount(1);
-      expect((await fig.locator('img').getAttribute('alt'))?.trim().length).toBeGreaterThan(10);
+      // A figure may hold several screenshots side by side; each one needs its own description.
+      for (const img of await fig.locator('img').all()) expect((await img.getAttribute('alt'))?.trim().length).toBeGreaterThan(10);
       expect((await fig.locator('figcaption').innerText()).trim().length).toBeGreaterThan(10);
     });
   });
