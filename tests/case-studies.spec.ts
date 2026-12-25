@@ -6,6 +6,8 @@ import { caseStudies } from '../src/data/projects';
 const slug = (href: string) => href.split('/')[2];
 // The five Case studies written before #7 keep their own section names; the checks below are for the new ones.
 const EARLIER = new Set(['guidance-reconciliation-engine', 'faultline', 'werkbank', 'fuelcycle', 'portfolio']);
+// A Case study whose repository has no screenshot of the product shows a labelled diagram instead; tests/trackpad.spec.ts checks that figure.
+const DIAGRAM_ONLY = new Set(['wireless-trackpad']);
 const NEW = caseStudies.filter((c) => !EARLIER.has(slug(c.href)));
 
 test('every on-site link to a project opens a real page', async ({ page, request }) => {
@@ -58,6 +60,7 @@ for (const c of NEW) {
     });
 
     test('shows a captioned screenshot', async ({ page }) => {
+      test.skip(DIAGRAM_ONLY.has(slug(c.href)), 'no product screenshot exists; covered by trackpad.spec.ts');
       await page.goto(c.href);
       const fig = page.locator('figure:has(img[src*="/shots/"])').first();
       await expect(fig).toHaveCount(1);
@@ -87,5 +90,5 @@ test('every How it works link and work-index row stays on the site', async ({ pa
   const links = await page.$$eval('a.row', (as) => as.map((a) => a.getAttribute('href')!));
   expect(links.length, 'work-index rows that link somewhere').toBe(caseStudies.length);
   for (const h of links) expect(h).toMatch(/^\/work\/[a-z0-9-]+\/$/);
-  expect(caseStudies.length).toBe(12);
+  expect(caseStudies.length).toBe(13);
 });

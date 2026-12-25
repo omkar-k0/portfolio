@@ -1,0 +1,207 @@
+---
+import CaseStudy from '../../layouts/CaseStudy.astro';
+import type { Metric } from '../../data/projects';
+
+const repo = 'https://github.com/omkar-k0/wireless-trackpad';
+const readme = `${repo}#readme`;
+
+// Every number here is from the repository's README ("Measured so far"), recorded in the commit
+// "docs: record measured trackpad latency". Nothing is rounded up.
+const MEASURED_ON = 'one home Wi-Fi network, iPhone 17 and MacBook Air';
+const metrics: Metric[] = [
+  { value: '24 ms', label: 'median time from touch to pointer move (95th percentile: 60 ms)', evidence: 'measured', source: `repository README, Measured so far; ${MEASURED_ON}; separate latency spike` },
+  { value: '13 ms', label: 'median round trip of the phone’s once-a-second ping (95th percentile: 86 to 93 ms)', evidence: 'measured', source: `repository README, Measured so far; ${MEASURED_ON}` },
+  { value: 'Missed', label: 'the 40 ms target at the 95th percentile, because Wi-Fi stalls last up to about 100 ms', evidence: 'measured', source: `repository README, Measured so far; ${MEASURED_ON}` },
+  { value: '—', label: 'outside security review of the home-made protocol', evidence: 'pending', source: 'repository README: the protocol has not had an outside review' },
+];
+
+const facts = [
+  { label: 'Type', value: 'iPhone app + Mac menu-bar app (Swift)' },
+  { label: 'When', value: 'December 2026' },
+  { label: 'Role', value: 'Solo project, repository owner' },
+  { label: 'Needs', value: 'iOS 17 or later, macOS 14 or later, one shared Wi-Fi network' },
+  { label: 'Status', value: 'Working prototype · protocol not reviewed · no licence file yet' },
+];
+
+const toc = [
+  { id: 'plain', label: 'In plain language' },
+  { id: 'question', label: 'The question' },
+  { id: 'obvious', label: 'Why the obvious approach fails' },
+  { id: 'how', label: 'How it works' },
+  { id: 'decisions', label: 'Decisions' },
+  { id: 'results', label: 'What came out' },
+  { id: 'broke', label: 'What broke' },
+];
+---
+<CaseStudy
+  title="Wireless Trackpad"
+  question="Can an iPhone work as a Mac's trackpad over home Wi-Fi, with only a paired phone able to move the pointer?"
+  description="An iPhone app and a Mac menu-bar app that turn the phone's touch screen into a trackpad over home Wi-Fi, using encrypted UDP packets and QR-code pairing. Measured latency, including the target it missed."
+  crumb="Tool · 13"
+  links={[
+    { label: 'Source on GitHub', href: repo, primary: true },
+    { label: 'README', href: readme },
+  ]}
+  metrics={metrics}
+  facts={facts}
+  toc={toc}
+  tldr={{
+    why: 'It shows a finished piece of work across two operating systems, a network protocol and gesture handling, with the numbers it missed stated next to the ones it hit.',
+    problem: 'Using a phone as a trackpad means sending every finger movement to the computer fast enough to feel direct, over a network anyone in the house can reach.',
+    result: 'An iPhone app and a Mac menu-bar receiver that pair by QR code and send encrypted packets. Median touch to pointer: 24 ms. The 95th percentile, 60 ms, misses the 40 ms target.',
+    role: 'Solo project. I own the repository and measured it on my own iPhone and Mac.',
+  }}
+  reproduce={{
+    repo,
+    commands: `git clone ${repo} && cd wireless-trackpad
+swift test --package-path TrackpadCore
+swift test --package-path MacReceiver
+MacReceiver/scripts/make-app.sh        # builds MacReceiver/build/Wireless Trackpad.app
+# iPhone app: open iPhoneApp/Trackpad.xcodeproj in Xcode, choose your team, run on the phone`,
+    files: [
+      { path: 'README.md', what: 'The gestures, the protocol, and the "Measured so far" numbers on this page' },
+      { path: 'TrackpadCore/', what: 'Shared Swift package: protocol, encryption, pairing, gestures, pointer curve, reconnect schedule' },
+      { path: 'MacReceiver/', what: 'The menu-bar receiver and its build script' },
+      { path: 'iPhoneApp/', what: 'The iPhone app, with its unit and UI tests' },
+    ],
+    note: 'Needs macOS with Xcode and an iPhone. The latency numbers were measured on one network and one pair of devices, so your own figures will differ.',
+  }}
+  stack={['Swift', 'SwiftUI', 'UIKit', 'UDP', 'X25519', 'ChaChaPoly', 'Bonjour', 'QR pairing']}
+>
+  <section id="plain">
+    <h2><span class="num">01</span>In plain language</h2>
+    <p>
+      Wireless Trackpad turns an iPhone into a trackpad for a Mac. You move a finger on the phone and the pointer moves
+      on the Mac. One finger moves the pointer, a tap clicks, a two-finger tap right-clicks, and a two-finger drag scrolls.
+    </p>
+    <p>
+      The two devices talk over your home Wi-Fi. They pair once by scanning a QR code that the Mac shows, and the Mac
+      asks you to allow the phone. After that, a phone that is not paired gets no answer at all.
+    </p>
+  </section>
+
+  <section id="question">
+    <h2><span class="num">02</span>The question</h2>
+    <p class="callout">Can a phone feel like a trackpad over Wi-Fi, without letting anyone else on the network drive the pointer?</p>
+  </section>
+
+  <section id="obvious">
+    <h2><span class="num">03</span>Why the obvious approach fails</h2>
+    <p>
+      <strong>Sending the movements unprotected</strong> is the easy start, but then anyone on the same Wi-Fi could
+      move the pointer or click on the Mac.
+    </p>
+    <p>
+      <strong>Waiting for every packet to arrive</strong> makes a lost packet freeze the pointer until it is resent.
+      The measurements below show Wi-Fi stalls of up to about 100 ms.
+    </p>
+    <p>
+      <strong>Smoothing the movement</strong> would hide the stalls but add delay of its own. This app adds none.
+    </p>
+  </section>
+
+  <section id="how">
+    <h2><span class="num">04</span>How it works</h2>
+    <ol>
+      <li><strong>Pair.</strong> The Mac shows a QR code with its address, its public key and a one-time token that is valid for 120 seconds. The phone answers with its own key and proof of the token, and the Mac asks the person to allow it.</li>
+      <li><strong>Connect.</strong> Every connection runs a fresh key exchange, so each session has its own encryption keys, one per direction.</li>
+      <li><strong>Send.</strong> The phone sends small encrypted UDP packets. Each carries the last three moves, scrolls and clicks, so one lost packet loses nothing.</li>
+      <li><strong>Act.</strong> The Mac checks each packet, drops replays, and turns it into pointer events. If packets stop for 500 ms, it releases any held button.</li>
+    </ol>
+    <figure class="shot">
+      <svg class="flow" viewBox="0 0 760 250" role="img" aria-labelledby="flow-t flow-d" width="100%">
+        <title id="flow-t">Data path of Wireless Trackpad</title>
+        <desc id="flow-d">The Mac shows a QR code that the iPhone scans once to pair. After that the iPhone sends encrypted UDP packets over home Wi-Fi to the Mac menu-bar app, which turns them into pointer events.</desc>
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+            <path d="M0 0 L10 5 L0 10 z" fill="currentColor" />
+          </marker>
+        </defs>
+        <g fill="none" stroke="currentColor" stroke-width="1.5">
+          <rect x="20" y="70" width="190" height="110" rx="2" />
+          <rect x="550" y="70" width="190" height="110" rx="2" />
+          <line x1="210" y1="100" x2="548" y2="100" marker-end="url(#arr)" />
+          <line x1="548" y1="150" x2="212" y2="150" marker-end="url(#arr)" stroke-dasharray="5 4" />
+        </g>
+        <g fill="currentColor" font-family="var(--mono)">
+          <text x="115" y="110" text-anchor="middle" font-size="15">iPhone app</text>
+          <text x="115" y="134" text-anchor="middle" font-size="12" opacity="0.75">touch, gestures</text>
+          <text x="115" y="154" text-anchor="middle" font-size="12" opacity="0.75">scans the QR code</text>
+          <text x="645" y="110" text-anchor="middle" font-size="15">Mac menu-bar app</text>
+          <text x="645" y="134" text-anchor="middle" font-size="12" opacity="0.75">checks, then moves</text>
+          <text x="645" y="154" text-anchor="middle" font-size="12" opacity="0.75">the pointer and clicks</text>
+          <text x="380" y="86" text-anchor="middle" font-size="12">encrypted UDP, last 3 samples per packet</text>
+          <text x="380" y="170" text-anchor="middle" font-size="12">pairing QR code, shown once</text>
+          <text x="380" y="30" text-anchor="middle" font-size="12" opacity="0.75">same home Wi-Fi network</text>
+          <text x="380" y="226" text-anchor="middle" font-size="12" opacity="0.75">no reply to a phone that is not paired</text>
+        </g>
+      </svg>
+      <figcaption class="caption">
+        Diagram of the data path described in the repository's <a href={readme} rel="noopener">README</a>. It is a diagram, not a screenshot: the repository has no screenshot of the app yet.
+      </figcaption>
+    </figure>
+  </section>
+
+  <section id="decisions">
+    <h2><span class="num">05</span>Decisions, and what they cost</h2>
+    <div class="decisions">
+      <div class="decision">
+        <div><span class="label">Chosen</span><strong>Small UDP packets that repeat the last three samples</strong>
+          <p>After a stall the pointer catches up instead of losing the movement, and the app adds no smoothing.</p></div>
+        <div><span class="label">Instead of</span><strong>Waiting for each packet to be resent</strong>
+          <p>Simpler to reason about, but one lost packet would hold the pointer still. Cost: packets are bigger, and a long stall still shows as a jump.</p></div>
+      </div>
+      <div class="decision">
+        <div><span class="label">Chosen</span><strong>QR-code pairing, with an Allow step on the Mac</strong>
+          <p>The token works once and expires after 120 seconds, and a phone that is not paired gets no reply.</p></div>
+        <div><span class="label">Instead of</span><strong>A port open to any device on the Wi-Fi</strong>
+          <p>Nothing to set up, but any device on the network could try to drive the Mac. Cost: a pairing step the first time.</p></div>
+      </div>
+      <div class="decision">
+        <div><span class="label">Chosen</span><strong>A home-made protocol on standard building blocks</strong>
+          <p>X25519 key exchange, HKDF-SHA256 and ChaChaPoly, with a 64-packet replay window, so the phone's input is encrypted and a replayed packet is dropped.</p></div>
+        <div><span class="label">Instead of</span><strong>An existing remote-control protocol</strong>
+          <p>Others have already reviewed it. Cost: this one has not had an outside security review, and the README says to have it reviewed before anyone else relies on it.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="results">
+    <h2><span class="num">06</span>What came out</h2>
+    <p>
+      A working prototype: an iPhone app and a Mac menu-bar receiver that pair by QR code and support the one-finger
+      drag, tap, double tap, triple tap, two-finger tap and two-finger drag gestures.
+    </p>
+    <p>
+      On one home Wi-Fi network with an iPhone 17 and a MacBook Air, the phone's own ping showed a median round trip of
+      about 13 ms. A separate latency test measured touch to pointer at a median of 24 ms and a 95th percentile of
+      60 ms. That misses the 40 ms target at the 95th percentile. The Mac's own handling stays under 1 ms, so the
+      delay comes from the Wi-Fi.
+    </p>
+    <p>
+      One network and one pair of devices is a small sample. How it behaves on busy or other networks has not been measured.
+    </p>
+  </section>
+
+  <section id="broke">
+    <h2><span class="num">07</span>What broke, and what is unproven</h2>
+    <p>These come from the repository's commit history and README.</p>
+    <h3>What broke</h3>
+    <ul>
+      <li><strong>Slow scrolls did nothing.</strong> Mac scroll events take whole pixels, so a slow two-finger drag rounded to zero. The receiver now carries the fraction over to the next sample.</li>
+      <li><strong>Scanning the QR code with the Camera app found no usable data.</strong> Nothing on the phone claimed the <code>wtrackpad://</code> links. The app now registers that scheme and starts pairing from the opened link.</li>
+      <li><strong>Clicks and scrolls vanished with no error.</strong> Without the Accessibility permission, macOS silently drops posted clicks and scrolls. The receiver now logs whether it has the permission, at launch and when it changes.</li>
+    </ul>
+    <h3>Unproven</h3>
+    <ul>
+      <li>The protocol has had no outside security review.</li>
+      <li>The 40 ms target at the 95th percentile was missed on the one network tested.</li>
+      <li>Every rebuild of the Mac app gets a new ad-hoc signature, so macOS stops honouring the Accessibility permission and you have to grant it again.</li>
+      <li>No use by anyone else has been measured, and the repository has no licence file.</li>
+    </ul>
+  </section>
+</CaseStudy>
+
+<style>
+  .flow { display: block; width: 100%; height: auto; color: var(--ink); border: 1px solid var(--rule-strong); border-radius: 2px; background: var(--surface); }
+</style>
