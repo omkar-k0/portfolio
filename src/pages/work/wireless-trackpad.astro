@@ -53,6 +53,7 @@ const toc = [
   }}
   reproduce={{
     repo,
+    public: false,
     commands: `git clone ${repo} && cd wireless-trackpad
 swift test --package-path TrackpadCore
 swift test --package-path MacReceiver
@@ -64,7 +65,7 @@ MacReceiver/scripts/make-app.sh        # builds MacReceiver/build/Wireless Track
       { path: 'MacReceiver/', what: 'The menu-bar receiver and its build script' },
       { path: 'iPhoneApp/', what: 'The iPhone app, with its unit and UI tests' },
     ],
-    note: 'Needs macOS with Xcode and an iPhone. The latency numbers were measured on one network and one pair of devices, so your own figures will differ.',
+    note: 'What exists: the commands above run the repository\u2019s tests and build the Mac app. What is missing: the latency numbers come from the phone\u2019s ping readout and a separate latency test that the README gives no command for. They were measured on one network and one pair of devices, so your own figures will differ. Needs macOS with Xcode and an iPhone.',
   }}
   stack={['Swift', 'SwiftUI', 'UIKit', 'UDP', 'X25519', 'ChaChaPoly', 'Bonjour', 'QR pairing']}
 >
