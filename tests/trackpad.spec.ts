@@ -17,11 +17,10 @@ test('the work index lists Wireless Trackpad and its row opens the case study', 
   await expect(page.locator('h1')).toHaveText('Wireless Trackpad');
 });
 
-test('the case study links the public repository from the top button and the reproduce section', async ({ page }) => {
+test('the case study links the public repository from the top button, and the reproduce section clones it', async ({ page }) => {
   await page.goto(PAGE);
   await expect(page.locator('.cs-links a.btn')).toHaveAttribute('href', REPO);
-  const reproduce = page.locator('#reproduce');
-  await expect(reproduce.locator(`a[href="${REPO}"]`).first()).toBeVisible();
+  await expect(page.locator('#reproduce pre.repro')).toContainText(`git clone ${REPO} `);
   // Every link into the repository stays inside it, so none points at a private or mistyped address.
   const repoLinks = await page.$$eval('a[href*="github.com/omkar-k0/"]', (as) => as.map((a) => a.getAttribute('href')!));
   expect(repoLinks.length).toBeGreaterThan(0);
