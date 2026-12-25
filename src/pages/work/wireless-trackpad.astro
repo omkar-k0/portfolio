@@ -109,6 +109,7 @@ MacReceiver/scripts/make-app.sh        # builds MacReceiver/build/Wireless Track
       <li><strong>Act.</strong> The Mac checks each packet, drops replays, and turns it into pointer events. If packets stop for 500 ms, it releases any held button.</li>
     </ol>
     <figure class="shot">
+      <div class="flow-scroll" tabindex="0" role="group" aria-label="Data path diagram, scrolls sideways on narrow screens">
       <svg class="flow" viewBox="0 0 760 250" role="img" aria-labelledby="flow-t flow-d" width="100%">
         <title id="flow-t">Data path of Wireless Trackpad</title>
         <desc id="flow-d">The Mac shows a QR code that the iPhone scans once to pair. After that the iPhone sends encrypted UDP packets over home Wi-Fi to the Mac menu-bar app, which turns them into pointer events.</desc>
@@ -136,6 +137,7 @@ MacReceiver/scripts/make-app.sh        # builds MacReceiver/build/Wireless Track
           <text x="380" y="226" text-anchor="middle" font-size="12" opacity="0.75">no reply to a phone that is not paired</text>
         </g>
       </svg>
+      </div>
       <figcaption class="caption">
         Diagram of the data path described in the repository's <a href={readme} rel="noopener">README</a>. It is a diagram, not a screenshot: the repository has no screenshot of the app yet.
       </figcaption>
@@ -203,5 +205,7 @@ MacReceiver/scripts/make-app.sh        # builds MacReceiver/build/Wireless Track
 </CaseStudy>
 
 <style>
-  .flow { display: block; width: 100%; height: auto; color: var(--ink); border: 1px solid var(--rule-strong); border-radius: 2px; background: var(--surface); }
+  .flow-scroll { overflow-x: auto; border: 1px solid var(--rule-strong); border-radius: 2px; background: var(--surface); }
+  /* Below this width the 12 px labels would shrink under 8 px on a phone, so the drawing scrolls instead. */
+  .flow { display: block; width: 100%; min-width: 620px; height: auto; color: var(--ink); }
 </style>
