@@ -4,6 +4,18 @@ import type { Metric } from '../../data/projects';
 
 const repo = 'https://github.com/omkar-k0/wireless-trackpad';
 const readme = `${repo}#readme`;
+const shotsReadme = `${repo}#screenshots`;
+
+// Copies of the repository's docs/screenshots (as merged in 9eb20c1), converted to WebP; sizes are the originals' pixels.
+const pairingShots = [
+  { src: '/shots/trackpad-mac-pairing.webp', width: 880, height: 1448, alt: 'The Mac\u2019s Pair a New Phone window: a large QR code, a countdown bar reading Expires in 1:58, a New Code button and three numbered steps for pairing.' },
+  { src: '/shots/trackpad-iphone-scan.webp', width: 603, height: 1311, alt: 'The iPhone\u2019s Pair with your Mac screen: corner brackets mark where to hold the code; in the Simulator it says No camera available.' },
+];
+const padShots = [
+  { src: '/shots/trackpad-iphone-pad.webp', width: 603, height: 1311, alt: 'The iPhone pad in the default Graphite theme: a dark rounded surface with a grey border, the connection line at the bottom and an options button at the top right.' },
+  { src: '/shots/trackpad-iphone-customise.webp', width: 603, height: 1311, alt: 'The Customise Pad sheet: a live preview with two finger circles, the five theme presets, and colour pickers for surface, border, touch circles and background.' },
+  { src: '/shots/trackpad-iphone-midnight.webp', width: 603, height: 1311, alt: 'The iPhone pad in the Midnight theme: a navy surface with a blue border and the connection lines turned off.' },
+];
 
 // Every number here is from the repository's README ("Measured so far"), recorded in the commit
 // "docs: record measured trackpad latency". Nothing is rounded up.
@@ -111,37 +123,14 @@ MacReceiver/scripts/make-app.sh   # builds the Mac app
       <li><strong>Act.</strong> The Mac checks each packet, drops replays, and turns it into pointer events. If packets stop for 500 ms, it releases any held button.</li>
     </ol>
     <figure class="shot">
-      <div class="flow-scroll" tabindex="0" role="group" aria-label="Data path diagram, scrolls sideways on narrow screens">
-      <svg class="flow" viewBox="0 0 760 250" role="img" aria-labelledby="flow-t flow-d" width="100%">
-        <title id="flow-t">Data path of Wireless Trackpad</title>
-        <desc id="flow-d">The Mac shows a QR code that the iPhone scans once to pair. After that the iPhone sends encrypted UDP packets over home Wi-Fi to the Mac menu-bar app, which turns them into pointer events.</desc>
-        <defs>
-          <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
-            <path d="M0 0 L10 5 L0 10 z" fill="currentColor" />
-          </marker>
-        </defs>
-        <g fill="none" stroke="currentColor" stroke-width="1.5">
-          <rect x="20" y="70" width="190" height="110" rx="2" />
-          <rect x="550" y="70" width="190" height="110" rx="2" />
-          <line x1="210" y1="100" x2="548" y2="100" marker-end="url(#arr)" />
-          <line x1="548" y1="150" x2="212" y2="150" marker-end="url(#arr)" stroke-dasharray="5 4" />
-        </g>
-        <g fill="currentColor" font-family="var(--mono)">
-          <text x="115" y="110" text-anchor="middle" font-size="15">iPhone app</text>
-          <text x="115" y="134" text-anchor="middle" font-size="12" opacity="0.75">touch, gestures</text>
-          <text x="115" y="154" text-anchor="middle" font-size="12" opacity="0.75">scans the QR code</text>
-          <text x="645" y="110" text-anchor="middle" font-size="15">Mac menu-bar app</text>
-          <text x="645" y="134" text-anchor="middle" font-size="12" opacity="0.75">checks, then moves</text>
-          <text x="645" y="154" text-anchor="middle" font-size="12" opacity="0.75">the pointer and clicks</text>
-          <text x="380" y="86" text-anchor="middle" font-size="12">encrypted UDP, last 3 samples per packet</text>
-          <text x="380" y="170" text-anchor="middle" font-size="12">pairing QR code, shown once</text>
-          <text x="380" y="30" text-anchor="middle" font-size="12" opacity="0.75">same home Wi-Fi network</text>
-          <text x="380" y="226" text-anchor="middle" font-size="12" opacity="0.75">no reply to a phone that is not paired</text>
-        </g>
-      </svg>
+      <div class="shot-row">
+        {pairingShots.map((s) => <img src={s.src} width={s.width} height={s.height} style={`flex-grow: ${s.width / s.height}`} loading="lazy" alt={s.alt} />)}
       </div>
       <figcaption class="caption">
-        Diagram of the data path described in the repository's <a href={readme} rel="noopener">README</a>. It is a diagram, not a screenshot: the repository has no screenshot of the app yet.
+        Pairing. The Mac's Pair a New Phone window (left) shows the QR code, how long it stays valid and the three steps.
+        The iPhone's scan screen (right) is where the phone reads it. Both pictures come from the repository's
+        <a href={shotsReadme} rel="noopener">README</a>. The iPhone one is from the iOS Simulator, which has no camera,
+        so it shows the no-camera message; the address under the Mac's code is an example.
       </figcaption>
     </figure>
   </section>
@@ -185,6 +174,22 @@ MacReceiver/scripts/make-app.sh   # builds the Mac app
     <p>
       One network and one pair of devices is a small sample. How it behaves on busy or other networks has not been measured.
     </p>
+    <p>
+      The pad can be made your own: five themes (Graphite, Midnight, Forest, Sunset and Paper), your own surface,
+      border, touch-circle and background colours, the corner radius and border width, and switches for the circles
+      under your fingers and the connection lines. The phone keeps the choices across launches.
+    </p>
+    <figure class="shot">
+      <div class="shot-row">
+        {padShots.map((s) => <img src={s.src} width={s.width} height={s.height} style={`flex-grow: ${s.width / s.height}`} loading="lazy" alt={s.alt} />)}
+      </div>
+      <figcaption class="caption">
+        The pad in the default Graphite theme, the Customise Pad sheet, and the Midnight theme with the connection
+        lines turned off. iOS Simulator pictures from the repository's <a href={shotsReadme} rel="noopener">README</a>.
+        The round-trip line on the first one was read in the Simulator against a receiver on the same Mac, not over
+        Wi-Fi, so it is not the measurement above.
+      </figcaption>
+    </figure>
   </section>
 
   <section id="broke">
@@ -207,7 +212,7 @@ MacReceiver/scripts/make-app.sh   # builds the Mac app
 </CaseStudy>
 
 <style>
-  .flow-scroll { overflow-x: auto; border: 1px solid var(--rule-strong); border-radius: 2px; background: var(--surface); }
-  /* Below this width the 12 px labels would shrink under 8 px on a phone, so the drawing scrolls instead. */
-  .flow { display: block; width: 100%; min-width: 620px; height: auto; color: var(--ink); }
+  /* Each picture's flex-grow is its width / height, so pictures of different shapes in one row share a height. */
+  .shot-row { display: flex; gap: 12px; align-items: flex-start; }
+  .shot-row img { flex-shrink: 1; flex-basis: 0; min-width: 0; }
 </style>

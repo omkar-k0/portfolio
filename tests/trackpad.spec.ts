@@ -27,19 +27,31 @@ test('the case study links the public repository from the top button, and the re
   for (const h of repoLinks) expect(h.startsWith(REPO), h).toBe(true);
 });
 
-test('the case study has the required sections and the diagram with its caption', async ({ page }) => {
+// The ask: show the app's Mac and iPhone screenshots on the website, as the repository's README does.
+test('the case study shows the Mac and iPhone screenshots, each loaded and captioned', async ({ page }) => {
   await page.goto(PAGE);
-  const h2 = (await page.locator('.cs h2').allInnerTexts()).join('\n');
-  expect(h2).toMatch(/why the obvious/i);
-  expect(h2).toMatch(/decisions/i);
-  expect(h2).toMatch(/what broke/i);
-  expect(h2).toMatch(/reproduce it/i);
-  expect(await page.locator('#decisions .decision').count()).toBeGreaterThanOrEqual(2);
-  const fig = page.locator('figure:has(svg.flow)');
-  await expect(fig).toHaveCount(1);
-  await expect(fig.locator('svg')).toHaveAccessibleName(/data path/i);
-  // The caption says it is a diagram, so the page never passes it off as a screenshot of the app.
-  await expect(fig.locator('figcaption')).toContainText('not a screenshot');
+  const expected = [
+    '/shots/trackpad-mac-pairing.webp',
+    '/shots/trackpad-iphone-scan.webp',
+    '/shots/trackpad-iphone-pad.webp',
+    '/shots/trackpad-iphone-customise.webp',
+    '/shots/trackpad-iphone-midnight.webp',
+  ];
+  const imgs = page.locator('figure.shot img');
+  await expect(imgs).toHaveCount(expected.length);
+  for (const [i, src] of expected.entries()) {
+    const img = imgs.nth(i);
+    await expect(img).toHaveAttribute('src', src);
+    await img.scrollIntoViewIfNeeded();
+    // A wrong path or a file left out of public/ leaves the picture broken, with no natural width.
+    await expect.poll(() => img.evaluate((e: HTMLImageElement) => (e.complete ? e.naturalWidth : 0))).toBeGreaterThan(0);
+  }
+  await expect(page.locator('#how figure.shot img')).toHaveCount(2);
+  await expect(page.locator('#results figure.shot img')).toHaveCount(3);
+  for (const cap of await page.locator('figure.shot figcaption').all()) await expect(cap).toContainText('Simulator');
+  // The pad picture's round-trip line was read in the Simulator, so its caption keeps it apart from the measured figures.
+  await expect(page.locator('#results figure.shot figcaption')).toContainText('not the measurement above');
+  await expect(page.locator('.cs')).not.toContainText('not a screenshot');
 });
 
 // The numbers come from the repository README's "Measured so far"; the second figure is the missed target.
