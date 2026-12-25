@@ -57,8 +57,9 @@ const toc = [
     commands: `git clone ${repo} && cd wireless-trackpad
 swift test --package-path TrackpadCore
 swift test --package-path MacReceiver
-MacReceiver/scripts/make-app.sh        # builds MacReceiver/build/Wireless Trackpad.app
-# iPhone app: open iPhoneApp/Trackpad.xcodeproj in Xcode, choose your team, run on the phone`,
+MacReceiver/scripts/make-app.sh   # builds the Mac app
+# iPhone app: open iPhoneApp/Trackpad.xcodeproj in Xcode,
+# choose your team, run on the phone`,
     files: [
       { path: 'README.md', what: 'The gestures, the protocol, and the "Measured so far" numbers on this page' },
       { path: 'TrackpadCore/', what: 'Shared Swift package: protocol, encryption, pairing, gestures, pointer curve, reconnect schedule' },
