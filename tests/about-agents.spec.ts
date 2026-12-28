@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { SUBSTACK } from '../src/config';
 
-// The About page's "How I build with agents" section: the captain asked for it after "How I work", reusing the "How I build" flow.
+// Intent (the site owner's request): a "How I build with agents" section on the About page after "How I work", reusing the "How I build" flow.
 // Run against the production build: npm run build && npm test
 
 const STEPS = [
