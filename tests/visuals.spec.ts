@@ -101,16 +101,14 @@ for (const theme of ['light', 'dark'] as Theme[]) {
       for (const p of pages) {
         await page.goto(p);
         for (const t of await kindTones(page)) seen.push({ ...t, page: p });
+        // Every case study's header carries its own kind.
+        const kind = CASE_STUDIES[p.split('/')[2]];
+        if (kind) await expect(page.locator('header.cs-head'), p).toHaveAttribute('data-kind', kind);
       }
       expect(seen.length).toBeGreaterThan(10);
       for (const s of seen) {
         expect(PALETTE[theme][s.kind as Kind], `unknown kind "${s.kind}" on ${s.page}`).toBeTruthy();
         expect(s.tone.toLowerCase(), `${s.kind} on ${s.page}`).toBe(PALETTE[theme][s.kind as Kind]);
-      }
-      // Every case study's header carries its own kind.
-      for (const [slug, kind] of Object.entries(CASE_STUDIES)) {
-        await page.goto(`/work/${slug}/`);
-        await expect(page.locator('header.cs-head')).toHaveAttribute('data-kind', kind);
       }
     });
 
