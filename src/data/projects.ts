@@ -421,6 +421,12 @@ export const work: WorkItem[] = [
     metric: { value: '24 ms', label: 'median touch to pointer; 95th percentile 60 ms misses the 40 ms target', evidence: 'measured', source: 'repository README, Measured so far; one home Wi-Fi network, iPhone 17 and MacBook Air' },
     status: 'iPhone and Mac apps · case study', href: caseStudy('wireless-trackpad'), external: false,
   },
+  {
+    name: 'CovexA', kind: 'Product',
+    answers: 'Can one program turn a building\u2019s dimensions into the list of metal sheeting to ship?',
+    metric: { value: 'v1.0.0', label: 'the version built in June 2025', evidence: 'measured', source: 'CovexA 1.0.0 installer, June 2025 (not public)' },
+    status: 'Delivered to a client · I managed it · case study', href: caseStudy('covexa'), external: false,
+  },
 ];
 
 // Every Case study, in work-index order.
