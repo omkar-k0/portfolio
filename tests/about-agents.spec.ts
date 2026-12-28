@@ -77,6 +77,8 @@ test('reusing the flow leaves the first How I build section as it was', async ({
     'Answer with its source',
   ]);
   await expect(section.locator('ol.flow li.fork .sd')).toHaveText('Yes: answer now. No: pass it on');
+  // The Yes and No keep the section's medium weight, not the browser's bold.
+  for (const b of await section.locator('ol.flow li.fork .sd b').all()) await expect(b).toHaveCSS('font-weight', '500');
   await expect(section.locator('ol.flow li').last().locator('.sd')).toHaveText('Or a plain “I can\'t tell”, never a guess');
   await expect(section.locator('.rc')).toHaveCount(1);
   await expect(section.locator('ul.why > li')).toHaveCount(3);

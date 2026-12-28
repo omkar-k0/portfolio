@@ -62,7 +62,8 @@ const {
   .step:not(:last-child)::after { content: '→'; position: absolute; right: -9px; top: 50%; transform: translateY(-50%); z-index: 1; background: var(--bg); color: var(--accent); font-family: var(--mono); font-size: 14px; line-height: 1; padding: 2px 0; }
   .st { font-size: 17px; line-height: 1.3; letter-spacing: -0.01em; }
   .sd { font-size: 14px; color: var(--muted); line-height: 1.45; }
-  .sd b { font-weight: 500; color: var(--ink); }
+  /* Step descriptions arrive through set:html, so their <b> carries no scope attribute. */
+  .sd :global(b) { font-weight: 500; color: var(--ink); }
   .fork { background: var(--surface); }
   .ai { border-top: 2px solid var(--accent); }
   .out .st { color: var(--accent); }
