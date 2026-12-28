@@ -1,27 +1,57 @@
 ---
 import ResultsCarousel from './visual/ResultsCarousel.astro';
-interface Props { num?: string }
-const { num = '02' } = Astro.props;
+
+interface Step { title: string; desc: string; kind?: 'fork' | 'ai' | 'out' }
+interface Why { lead: string; reason: string }
+interface Props {
+  num?: string;
+  id?: string;
+  title?: string;
+  side?: string;
+  flowLabel?: string;
+  steps?: Step[];
+  why?: Why[];
+  carousel?: boolean;
+}
+
+// Defaults are the "How I build" section about the AI systems; another section reuses the layout by passing its own content.
+const {
+  num = '02',
+  id = 'how-h',
+  title = 'How I build',
+  side = 'The same design in every project',
+  flowLabel = 'How a question moves through one of my systems',
+  steps = [
+    { title: 'A question comes in', desc: 'An order, a filing, a broken data run' },
+    { title: 'Simple rules try first', desc: 'Fast, cheap, and easy to check' },
+    { title: 'Sure of the answer?', desc: '<b>Yes:</b> answer now. <b>No:</b> pass it on', kind: 'fork' },
+    { title: 'AI looks at the hard ones', desc: "Only the few cases rules can't settle", kind: 'ai' },
+    { title: 'Answer with its source', desc: 'Or a plain “I can\'t tell”, never a guess', kind: 'out' },
+  ],
+  why = [
+    { lead: 'Rules first,', reason: 'because most cases are routine and rules are cheap and explainable.' },
+    { lead: 'AI only where needed,', reason: 'because it costs more and can be wrong with confidence.' },
+    { lead: 'No answer without a source,', reason: 'so a person can always check the result.' },
+  ],
+  carousel = true,
+} = Astro.props;
 ---
-<section class="section how" aria-labelledby="how-h">
+<section class="section how" aria-labelledby={id}>
     <div class="wrap">
       <div class="section-head">
-        <h2 id="how-h" class="label"><span class="num">{num}</span> How I build</h2>
-        <p class="label">The same design in every project</p>
+        <h2 id={id} class="label"><span class="num">{num}</span> {title}</h2>
+        <p class="label">{side}</p>
       </div>
-      <ol class="flow" aria-label="How a question moves through one of my systems">
-        <li class="step"><span class="label">1</span><span class="st">A question comes in</span><span class="sd">An order, a filing, a broken data run</span></li>
-        <li class="step"><span class="label">2</span><span class="st">Simple rules try first</span><span class="sd">Fast, cheap, and easy to check</span></li>
-        <li class="step fork"><span class="label">3</span><span class="st">Sure of the answer?</span><span class="sd"><b>Yes:</b> answer now. <b>No:</b> pass it on</span></li>
-        <li class="step ai"><span class="label">4</span><span class="st">AI looks at the hard ones</span><span class="sd">Only the few cases rules can't settle</span></li>
-        <li class="step out"><span class="label">5</span><span class="st">Answer with its source</span><span class="sd">Or a plain “I can't tell”, never a guess</span></li>
+      <ol class="flow" aria-label={flowLabel}>
+        {steps.map((s, i) => (
+          <li class={['step', s.kind].filter(Boolean).join(' ')}><span class="label">{i + 1}</span><span class="st">{s.title}</span><span class="sd" set:html={s.desc} /></li>
+        ))}
       </ol>
-      <ResultsCarousel />
+      {carousel && <ResultsCarousel />}
       <ul class="why">
-        <li><b>Rules first,</b> because most cases are routine and rules are cheap and explainable.</li>
-        <li><b>AI only where needed,</b> because it costs more and can be wrong with confidence.</li>
-        <li><b>No answer without a source,</b> so a person can always check the result.</li>
+        {why.map((w) => <li><b>{w.lead}</b> {w.reason}</li>)}
       </ul>
+      <slot />
     </div>
   </section>
 
@@ -32,7 +62,8 @@ const { num = '02' } = Astro.props;
   .step:not(:last-child)::after { content: '→'; position: absolute; right: -9px; top: 50%; transform: translateY(-50%); z-index: 1; background: var(--bg); color: var(--accent); font-family: var(--mono); font-size: 14px; line-height: 1; padding: 2px 0; }
   .st { font-size: 17px; line-height: 1.3; letter-spacing: -0.01em; }
   .sd { font-size: 14px; color: var(--muted); line-height: 1.45; }
-  .sd b { font-weight: 500; color: var(--ink); }
+  /* Step descriptions arrive through set:html, so their <b> carries no scope attribute. */
+  .sd :global(b) { font-weight: 500; color: var(--ink); }
   .fork { background: var(--surface); }
   .ai { border-top: 2px solid var(--accent); }
   .out .st { color: var(--accent); }
