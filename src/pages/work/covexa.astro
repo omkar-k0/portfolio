@@ -1,0 +1,156 @@
+---
+import CaseStudy from '../../layouts/CaseStudy.astro';
+import Pipeline from '../../components/Pipeline.astro';
+import type { Metric, Stage } from '../../data/projects';
+
+const PROGRAM = 'CovexA 1.0.0 installer, June 2025 (not public)';
+
+const metrics: Metric[] = [
+  { value: 'v1.0.0', label: 'the version built in June 2025', evidence: 'measured', source: PROGRAM },
+  { value: '2', label: 'file formats for the shipping list: PDF and Excel', evidence: 'measured', source: PROGRAM },
+  { value: '—', label: 'time or errors saved for the client: I have no number', evidence: 'pending', source: 'none; I have no record of it' },
+];
+
+const facts = [
+  { label: 'Type', value: 'Windows desktop program' },
+  { label: 'When', value: 'May to July 2025' },
+  { label: 'Role', value: 'Junior project manager at Cirasthayi Technology, Pune' },
+  { label: 'Team', value: '2 developers and me' },
+  { label: 'Status', value: 'Delivered to the client · source code not public' },
+];
+
+const toc = [
+  { id: 'plain', label: 'In plain language' },
+  { id: 'question', label: 'The question' },
+  { id: 'obvious', label: 'Why the obvious approach fails' },
+  { id: 'how', label: 'How it works' },
+  { id: 'decisions', label: 'Decisions' },
+  { id: 'results', label: 'What came out' },
+  { id: 'broke', label: 'What broke' },
+  { id: 'reproduce', label: 'Reproduce it' },
+];
+
+const stages: Stage[] = [
+  { label: 'Enter', detail: 'The dimensions of the building' },
+  { label: 'Calculate', detail: 'Wall, roof and gable panels, trims and screws', escalation: true },
+  { label: 'Save', detail: 'The calculation is kept, to open again later' },
+  { label: 'Export', detail: 'A shipping list as PDF or Excel' },
+];
+---
+<CaseStudy
+  title="CovexA"
+  question="Can one program turn a building's dimensions into the list of metal sheeting to ship?"
+  description="A Windows program that works out the metal sheeting for a building and exports a shipping list. I managed the project at Cirasthayi Technology; two developers wrote the code. Delivered to the client and used."
+  crumb="Product · 14"
+  links={[]}
+  metrics={metrics}
+  facts={facts}
+  toc={toc}
+  tldr={{
+    why: 'It is real client work: I planned it, wrote down what the client needed, and tested what the developers built.',
+    problem: 'The client worked with separate software for each part of the job and needed it all in one program.',
+    result: 'CovexA 1.0.0 was delivered and the client used it. It turns building dimensions into a shipping list. I have no number for the time it saved.',
+    role: 'I managed it: planning, client contact, written requirements, testing. The two developers at the company wrote the code.',
+  }}
+  stack={['Electron', 'React', 'Java', 'Spring Boot', 'SQLite']}
+>
+  <section id="plain">
+    <h2><span class="num">01</span>In plain language</h2>
+    <p>
+      A metal building is covered in sheeting: panels for the walls, the roof and the gables, trims for the edges, and
+      screws to hold it all. Before anything is shipped, someone has to work out how much of each the building needs.
+    </p>
+    <p>
+      CovexA does that on a Windows computer. You enter the dimensions of the building, it works out the parts, and it
+      writes a shipping list you can send or print.
+    </p>
+    <p>
+      I was the junior project manager. I planned the work and the deadlines, spoke with the client, wrote down what the
+      program had to do, and tested it. The developers at the company wrote the code.
+    </p>
+  </section>
+
+  <section id="question">
+    <h2><span class="num">02</span>The question</h2>
+    <p class="callout">Can one program take a building's dimensions and give back everything that has to be shipped?</p>
+  </section>
+
+  <section id="obvious">
+    <h2><span class="num">03</span>Why the obvious approach fails</h2>
+    <p>
+      <strong>A separate program for each part of the job</strong> is what the client had. Each one can do its own part,
+      but nothing brings the parts together. The client needed them in one place.
+    </p>
+    <p>
+      <strong>Treating it as a simple calculator</strong> does not work either. The parts depend on the same dimensions,
+      so one changed measurement can change panels, trims and screws together.
+    </p>
+  </section>
+
+  <section id="how">
+    <h2><span class="num">04</span>How it works</h2>
+    <Pipeline stages={stages} title="From dimensions to shipping list" keyLabel="where the maths kept breaking" />
+    <p class="caption">My diagram, not a screenshot. The program belongs to the company, so its screens are not shown here.</p>
+    <p>
+      It is a desktop program. The window is built with Electron and the screens with React. A Java server inside the
+      program does the work behind them, and an SQLite database keeps the saved calculations.
+    </p>
+  </section>
+
+  <section id="decisions">
+    <h2><span class="num">05</span>Decisions, and what they cost</h2>
+    <p>
+      I no longer remember which decisions were mine or which options we turned down. So these are choices you
+      can see in the finished program, and I do not claim them as mine.
+    </p>
+    <div class="decisions">
+      <div class="decision">
+        <div><span class="label">Chosen</span><strong>One program for the whole job</strong>
+          <p>Panels, trims, screws and the shipping list come from the same set of dimensions.</p></div>
+        <div><span class="label">What it costs</span><strong>A more complex workflow</strong>
+          <p>Everything is connected, so a fault in one calculation can reach the final list.</p></div>
+      </div>
+      <div class="decision">
+        <div><span class="label">Chosen</span><strong>A shipping list as PDF and as Excel</strong>
+          <p>A PDF is easy to send and print. An Excel file can still be edited.</p></div>
+        <div><span class="label">What it costs</span><strong>Copies outside the program</strong>
+          <p>An exported file does not change when the calculation does. It has to be exported again.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="results">
+    <h2><span class="num">06</span>What came out</h2>
+    <p>
+      CovexA 1.0.0 was delivered, and the client used it. It covers wall, roof and gable panels, trims and screws, saves
+      the calculations, and exports the shipping list as PDF and Excel.
+    </p>
+    <p class="caption">
+      Sources: what the program does comes from the {PROGRAM}. The dates, the team, my role and the client's use come from
+      my own account.
+    </p>
+  </section>
+
+  <section id="broke">
+    <h2><span class="num">07</span>What broke, and what is unproven</h2>
+    <h3>The maths kept breaking</h3>
+    <p>
+      The calculations were the hard part. The workflow was complex, and the maths broke again and again while we built
+      it. I tested the program and reported the faults to the developers.
+    </p>
+    <h3>Unproven</h3>
+    <ul>
+      <li>I have no number for the time or errors CovexA saved, so this page claims neither.</li>
+      <li>I have no count of the faults found in testing.</li>
+      <li>The client is not named, so you cannot check their use of it from here.</li>
+    </ul>
+  </section>
+
+  <section id="reproduce">
+    <h2><span class="num">08</span>Reproduce it</h2>
+    <p>
+      You cannot rerun this one. The program was built for a client at Cirasthayi Technology, and neither the program
+      nor its source code is public. I am happy to talk through how the project ran.
+    </p>
+  </section>
+</CaseStudy>

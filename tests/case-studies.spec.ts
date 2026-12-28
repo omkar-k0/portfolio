@@ -57,7 +57,8 @@ for (const c of NEW) {
       expect(await page.locator('#decisions .decision').count()).toBeGreaterThanOrEqual(2);
     });
 
-    test('shows a captioned screenshot', async ({ page }) => {
+    // CovexA belongs to the company it was built at, so its page shows a diagram instead (tests/covexa.spec.ts).
+    if (slug(c.href) !== 'covexa') test('shows a captioned screenshot', async ({ page }) => {
       await page.goto(c.href);
       const fig = page.locator('figure:has(img[src*="/shots/"])').first();
       await expect(fig).toHaveCount(1);
@@ -88,5 +89,5 @@ test('every How it works link and work-index row stays on the site', async ({ pa
   const links = await page.$$eval('a.row', (as) => as.map((a) => a.getAttribute('href')!));
   expect(links.length, 'work-index rows that link somewhere').toBe(caseStudies.length);
   for (const h of links) expect(h).toMatch(/^\/work\/[a-z0-9-]+\/$/);
-  expect(caseStudies.length).toBe(13);
+  expect(caseStudies.length).toBe(14);
 });
