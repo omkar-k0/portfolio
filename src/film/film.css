@@ -7,6 +7,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; }
 
 .film {
   --ink: #17110b; --cream: #fff3d6; --must: #eab01f;
+  /* The scene's tone: poster ground, words on it, the name's slab and the words on the slab. */
+  --ground: var(--must); --on: var(--ink); --slab: var(--ink); --onslab: var(--must);
   --disp: 'Shrikhand', 'Cooper Black', Georgia, serif;
   --cond: 'Barlow Condensed', 'Arial Narrow', sans-serif;
   position: fixed; inset: 0; container-type: size; overflow: hidden;
@@ -14,12 +16,15 @@ html, body { margin: 0; height: 100%; overflow: hidden; }
   font: 400 17px/1.5 'IBM Plex Sans', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
 }
-.sheet, .stage, .stage canvas, .shade { position: absolute; inset: 0; }
+.film[data-tone='red'] { --ground: #c23320; --on: var(--cream); --slab: var(--cream); --onslab: var(--ink); }
+.film[data-tone='cream'] { --ground: #f0dfba; --onslab: #f0dfba; }
+.film[data-tone='green'] { --ground: #1d5441; --on: var(--cream); --slab: var(--cream); --onslab: var(--ink); }
+.sheet, .stage, .stage canvas, .shade, .fly { position: absolute; inset: 0; }
 .sheet { overflow: hidden; }
 .stage { touch-action: none; user-select: none; -webkit-user-select: none; }
 .stage canvas { width: 100%; height: 100%; display: block; }
 /* The flat poster ground, which is all there is to see without WebGL. */
-.film[data-frozen='true'] .stage { background: var(--must); }
+.film[data-frozen='true'] .stage { background: var(--ground); }
 .film:focus-within { outline: none; }
 
 .shade { pointer-events: none; opacity: 0; transition: opacity .12s; background: linear-gradient(90deg, rgba(14, 9, 5, .93) 26%, rgba(14, 9, 5, .72) 42%, transparent 58%); }
@@ -43,6 +48,10 @@ h1 { margin: 0; font: 400 clamp(40px, 5.4cqw, 76px)/.98 var(--disp); letter-spac
 h1:focus-visible { outline: 0; box-shadow: none; }
 
 .foot { display: flex; align-items: center; justify-content: flex-end; gap: 14px 24px; margin-top: 14px; font-size: 14px; }
+.tally { display: flex; align-items: center; gap: 12px; margin-right: auto; }
+.ticks { display: flex; align-items: center; gap: 4px; }
+.ticks i { width: 6px; height: 18px; transform: skewX(-14deg); background: currentColor; opacity: .28; }
+.ticks i.on { opacity: 1; }
 .foot a { color: inherit; min-height: 44px; display: inline-flex; align-items: center; text-underline-offset: 5px; }
 .try { visibility: hidden; }
 .film[data-shot='poster'] .try { visibility: visible; }
@@ -50,14 +59,15 @@ h1:focus-visible { outline: 0; box-shadow: none; }
 
 /* the poster: words on the flat ground, the name on a slab */
 .film[data-shot='poster'] .pan { top: 0; display: flex; flex-direction: column; color: var(--cream); transition: color .1s; }
-.film[data-shot='poster'][data-frozen='true'] .pan { color: var(--ink); }
+.film[data-shot='poster'][data-frozen='true'] .pan { color: var(--on); }
 .poster { width: min(35cqw, 600px); margin: auto 0; }
 .poster h1 {
   width: fit-content; max-width: 100%; font-size: clamp(56px, 8.6cqw, 124px); transform: rotate(-3deg); transform-origin: 0 100%;
-  margin: 0 0 26px -6px; padding: .08em .36em .16em .22em; background: var(--must); color: var(--ink);
+  margin: 0 0 26px -6px; padding: .08em .36em .16em .22em; background: var(--ground); color: var(--on);
 }
-.film[data-frozen='true'] .poster h1 { background: var(--ink); color: var(--must); }
-.film[data-frozen='true'] .poster .acts a { background: var(--ink); border-color: var(--ink); color: var(--must); }
+.film[data-frozen='true'] .poster h1 { background: var(--slab); color: var(--onslab); }
+.acts .main { background: var(--cream); border-color: var(--cream); color: var(--ink); }
+.film[data-frozen='true'] .poster .acts .main { background: var(--slab); border-color: var(--slab); color: var(--onslab); }
 .film[data-shot^='cut'] .pan { opacity: 0; }
 .film[data-shot^='cut'] .pan * { pointer-events: none !important; }
 .poster h1 { animation: slam .26s cubic-bezier(.2, 1.5, .4, 1) both; }
@@ -67,6 +77,48 @@ h1:focus-visible { outline: 0; box-shadow: none; }
 .poster .acts { animation-delay: .21s; }
 @keyframes slam { from { opacity: 0; transform: rotate(-9deg) scale(1.7); } }
 @keyframes slide { from { opacity: 0; transform: translateX(-70px); } }
+
+/* the line-up: slanted panels in two rows, and what is said under them */
+.panels { position: absolute; left: 0; right: 0; top: 0; display: flex; flex-direction: column; gap: 7px; overflow: hidden; background: #0b0805; }
+.row { flex: 1; min-height: 0; display: flex; margin: 0 -2.4cqw; }
+.panels button {
+  --slant: 2.1cqw; position: relative; flex: 1 1 0; min-width: 0; border: 0; padding: 0; margin: 0 calc(var(--slant) * -.5 + 3px);
+  background: var(--ink); cursor: pointer; overflow: hidden; clip-path: polygon(var(--slant) 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%);
+  transition: flex-grow .28s cubic-bezier(.2, .9, .2, 1); animation: panel .42s var(--delay) cubic-bezier(.1, 1, .3, 1) backwards;
+}
+@keyframes panel { from { transform: translateY(var(--from)); } }
+.panels img {
+  position: absolute; left: 50%; top: 50%; height: 100%; min-width: 100%; transform: translate(-50%, -50%) scale(1.02);
+  object-fit: cover; filter: brightness(.82); transition: transform .28s cubic-bezier(.2, .9, .2, 1), filter .2s;
+}
+/* The end panels lose a slant's width to the screen's edge, and the dominoes stand left of their picture's middle. */
+.row button:first-child img { left: 56%; }
+.row button:last-child img { left: 44%; }
+.row button img[data-object='dominoes'] { left: 26%; }
+.panels button.seen { background: var(--must); }
+.panels button.seen[data-tone='red'] { background: #c23320; }
+.panels button.seen[data-tone='cream'] { background: #f0dfba; }
+.panels button.seen[data-tone='green'] { background: #1d5441; }
+.row button.seen img { left: 50%; top: 46%; height: auto; width: max(100%, 20cqh); min-width: 0; filter: none; }
+@media (hover: hover) {
+  .panels button:hover { flex-grow: 1.9; }
+  .panels button:hover img { transform: translate(-50%, -50%) scale(1.14); filter: none; }
+}
+/* The slant clips an outline away, so focus shows as a white bar. */
+.panels button:focus-visible { flex-grow: 1.9; outline: 0; box-shadow: none; }
+.panels button:focus-visible img { transform: translate(-50%, -50%) scale(1.14); filter: none; }
+.panels button:focus-visible::after { content: ''; position: absolute; left: 12%; right: 12%; bottom: 0; height: 12px; background: #fff; border: solid var(--ink); border-width: 3px 3px 0; }
+.panels span {
+  position: absolute; left: 0; right: 0; bottom: 12px; width: fit-content; max-width: 78%; margin: auto; padding: 4px 8px 5px;
+  font: 600 20px/1.02 var(--cond); text-align: center; text-wrap: balance; color: var(--cream); background: var(--ink);
+}
+.film[data-shot='lineup'] .pan { padding-top: 20px; background: var(--ink); }
+.hub { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 40px; }
+.hub h1 { font-size: clamp(36px, 4cqw, 56px); }
+.hub .sub, .hub .acts { margin: 0; }
+.fly { background: var(--ink) 50% / cover; pointer-events: none; }
+.film[data-taking] .pan { opacity: 0; }
+.film[data-taking] .pan *, .film[data-taking] .panels * { pointer-events: none !important; }
 
 /* captions over the cuts */
 .film[data-shot='found'] .opening { visibility: hidden; }

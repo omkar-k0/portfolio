@@ -13,7 +13,9 @@ export default defineConfig({
   reporter: [['list']],
   projects: [
     { name: 'site', testIgnore: FILM_ONLY, use: { ...desktop, baseURL: 'http://localhost:4322' } },
-    { name: 'film', testMatch: [FILM_ONLY, BOTH], grepInvert: /@old-home/, use: { ...desktop, baseURL: 'http://localhost:4323' } },
+    // One test of a film file at a time: they draw on the one graphics card, and side by side the tests that
+    // step a stopped clock frame by frame run out of time.
+    { name: 'film', testMatch: [FILM_ONLY, BOTH], grepInvert: /@old-home/, fullyParallel: false, use: { ...desktop, baseURL: 'http://localhost:4323' } },
   ],
   webServer: [
     {
@@ -28,7 +30,8 @@ export default defineConfig({
       env: { FILM: 'on' },
       url: 'http://localhost:4323',
       reuseExistingServer: false,
-      timeout: 120_000,
+      // The build alone has taken over three minutes on a busy computer.
+      timeout: 300_000,
     },
   ],
 });
