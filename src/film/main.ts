@@ -15,6 +15,9 @@ const HOLD_AFTER_MS = 160;
 // The line-up stays at least this long before a pick cuts away, so the screen changes at most twice a second.
 const LINEUP_MS = 500;
 const TAKE_MS = 300;
+// The picture changes at most twice in any second. The rest is three frames of margin: a change is seen at the
+// next paint, which comes sooner after some changes than others.
+const CALM_MS = 1050;
 // Objects are warmed one at a time, and only once the hand has rested this long.
 const WARM_REST_MS = 900;
 const WARM_GAP_MS = 60;
@@ -65,7 +68,24 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
   const hunt = { rest: 0, lit: 0, hold: 0, found: false };
   const spot: [number, number] = [0, 0];
 
+  /** When the last two changes of the whole picture happened, the older first. */
+  let changed: [number, number] = [-Infinity, -Infinity];
+  const noteChange = () => (changed = [changed[1], performance.now()]);
+  /** A change asked for too soon is waiting its turn; the picture holds still until then. */
+  let held = 0;
+  const whenCalm = (change: () => void) => {
+    if (held) return;
+    const wait = changed[0] + CALM_MS - performance.now();
+    if (wait <= 0) return change();
+    held = window.setTimeout(() => {
+      held = 0;
+      change();
+    }, wait);
+  };
+
   const show = (shot: string) => {
+    // The dark opening is the first picture, not a change of one.
+    if (shot !== 'dark') noteChange();
     root.dataset.shot = shot;
     dirty = true;
   };
@@ -144,6 +164,9 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
 
   const freeze = () => {
     fetchStills();
+    // The line-up shows this one once it is opened.
+    const { still } = scenes[current];
+    if (still) new Image().src = still.poster;
     waiting = false;
     scene.skip();
     land();
@@ -188,7 +211,7 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
       canvas.hidden = true;
       notBefore = lineupAt + LINEUP_MS;
     }
-    if (!renderer || !object) return freeze();
+    if (!renderer || !object) return whenCalm(freeze);
     waiting = true;
     if (panel) take(panel);
   };
@@ -299,7 +322,8 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
     pointer.sx += (pointer.x - pointer.sx) * speed;
     pointer.sy += (pointer.y - pointer.sy) * speed;
     if (waiting) {
-      if (now < notBefore) return;
+      // The later of two: the line-up's own stay, and calm after the change before the line-up.
+      if (now < Math.max(notBefore, changed[0] + CALM_MS)) return;
       waiting = false;
       land();
       say(0);
@@ -317,7 +341,11 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
     } else {
       const moving = now - pointer.moved < MOVING_MS;
       if (scene.poster(dt, { moving, holding: pointer.holding })) dirty = true;
-      root.dataset.frozen = String(scene.freeze > 0.5);
+      const frozen = String(scene.freeze > 0.5);
+      if (frozen !== root.dataset.frozen) {
+        noteChange();
+        root.dataset.frozen = frozen;
+      }
       if (!dirty) return;
       dirty = false;
     }
@@ -338,14 +366,14 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
     last = now;
     if (!renderer) return;
     warmNext(renderer, now);
-    if (view === 'lineup') return;
+    if (view === 'lineup' || held) return;
     const object = view === 'dark' ? hidden : objectOf(current);
     if (!object) return;
     const state = renderer.prepare(object);
     if (state === 'failed') {
       // The words and buttons still work on the flat ground.
       canvas.hidden = true;
-      if (view === 'scene' && (waiting || scene.cutting)) freeze();
+      if (view === 'scene' && (waiting || scene.cutting)) whenCalm(freeze);
       return;
     }
     if (state === 'compiling') return;
@@ -373,7 +401,7 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
   stage.addEventListener('pointermove', place);
   stage.addEventListener('pointerdown', (e) => {
     keyboard = false;
-    if (view === 'scene' && (waiting || scene.cutting)) return freeze();
+    if (view === 'scene' && (waiting || scene.cutting)) return whenCalm(freeze);
     stage.setPointerCapture(e.pointerId);
     place(e);
     if (view === 'scene') press = setTimeout(() => (pointer.holding = true), HOLD_AFTER_MS);
@@ -395,7 +423,7 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
       run(e);
     });
   onPress($('#light'), () => open(0));
-  onPress($('#back'), lineup);
+  onPress($('#back'), () => whenCalm(lineup));
   onPress($('#pick'), () => {
     const index = scenes.findIndex((_, i) => !seen.has(i));
     open(index, panels.querySelector<HTMLElement>(`[data-index="${index}"]`)!);
@@ -420,7 +448,7 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
   addEventListener('keydown', (e) => {
     keyboard = true;
     if (view !== 'scene' || !(waiting || scene.cutting) || e.repeat || e.key === 'Shift') return;
-    freeze();
+    whenCalm(freeze);
     if (e.key !== 'Tab') e.preventDefault();
   });
 

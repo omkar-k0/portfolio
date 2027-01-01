@@ -246,6 +246,7 @@ test('no contact link on the opening or the poster', async ({ page }) => {
   await onPoster(page);
   expect(await links()).toEqual(['/work/faultline/', '/datenschutz/']);
   await page.getByRole('button', { name: 'Back to the line-up' }).click();
+  await expect(page.getByRole('button', { name: 'Pick one for me' })).toBeVisible();
   expect(await links()).toEqual(['/work/faultline/', '/datenschutz/']);
 });
 
@@ -333,21 +334,28 @@ test('every project opens from the line-up with its name, facts and a Case study
     expect(await page.evaluate(async (href) => (await fetch(href)).status, study.href), `${study.name}: Case study address`).toBe(200);
   }
 
-  // A pick straight off the line-up still leaves the picture changing at most twice a second.
-  const { shots } = await log(page);
-  shots.forEach(([shot, at], i) => {
-    if (shot === 'lineup' && shots[i + 2]) expect(shots[i + 2][1] - at, `line-up to ${shots[i + 2][0]}`).toBeGreaterThanOrEqual(1000);
-  });
+  // Into the line-up and out of it, the picture still changes at most twice a second.
+  expectCalm((await log(page)).changes);
 });
 
 test('opened panels turn to colour and show the name, and Pick one for me opens the next', async ({ page }) => {
   const total = caseStudies.length;
+  await watch(page);
   await page.goto('/');
   await page.getByRole('button', { name: 'Turn the light on' }).click();
   await page.keyboard.press('Space');
   await onPoster(page);
   await expect(page.getByText(`1 of ${total} opened`)).toBeVisible();
 
+  // The hand runs the film, rests, and goes for the button as soon as the poster is back.
+  let x = 900;
+  await expect
+    .poll(async () => {
+      await page.mouse.move((x = x === 900 ? 960 : 900), 500);
+      return root(page).getAttribute('data-frozen');
+    }, { intervals: [100] })
+    .toBe('false');
+  await expect(root(page)).toHaveAttribute('data-frozen', 'true');
   await page.getByRole('button', { name: 'Back to the line-up' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('The line-up.');
   await expect(page.getByText(`One down, ${total - 1} to go. Pick the next one.`, { exact: true })).toBeVisible();
@@ -369,4 +377,6 @@ test('opened panels turn to colour and show the name, and Pick one for me opens 
   await onPoster(page);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Werkbank');
   await expect(page.getByText(`3 of ${total} opened`)).toBeVisible();
+  // The skips above came right after their picks.
+  expectCalm((await log(page)).changes);
 });
