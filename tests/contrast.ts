@@ -3,9 +3,10 @@ import type { Page } from '@playwright/test';
 /**
  * Text elements below WCAG AA against the background behind them.
  * With a list of colours, only text in one of them is read; without one, all text.
+ * With a minimum, every text must reach it; without one, large text needs only 3 to 1, as WCAG AA allows.
  */
-export async function lowContrast(page: Page, colours?: string[]) {
-  return page.evaluate((palette) => {
+export async function lowContrast(page: Page, colours?: string[], min?: number) {
+  return page.evaluate(({ palette, min }) => {
     // A color-mix() computes to color(srgb r g b), with channels from 0 to 1.
     const parse = (c: string) => {
       const m = c.match(/(rgba?\(|color\(srgb )([^)]+)\)/);
@@ -55,8 +56,8 @@ export async function lowContrast(page: Page, colours?: string[]) {
       const ratio = (hi + 0.05) / (lo + 0.05);
       const size = parseFloat(cs.fontSize);
       const large = size >= 24 || (size >= 18.66 && Number(cs.fontWeight) >= 700);
-      if (ratio < (large ? 3 : 4.5)) bad.push(`${el.tagName}.${el.getAttribute('class')} "${el.textContent!.trim().slice(0, 30)}" ${ratio.toFixed(2)}`);
+      if (ratio < (min ?? (large ? 3 : 4.5))) bad.push(`${el.tagName}.${el.getAttribute('class')} "${el.textContent!.trim().slice(0, 30)}" ${ratio.toFixed(2)}`);
     }
     return bad;
-  }, colours);
+  }, { palette: colours, min });
 }

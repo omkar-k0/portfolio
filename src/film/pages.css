@@ -39,9 +39,11 @@ html[data-look='film'] .label { font: 500 14px/1.5 var(--sans); letter-spacing: 
 html[data-look='film'] .tag { font: 500 13px/1.3 var(--sans); letter-spacing: 0; text-transform: none; padding: 3px 9px; border-radius: 3px; }
 
 /* the posters */
-.strip { display: flex; overflow: hidden; height: clamp(200px, 25vw, 350px); padding-bottom: 8px; background: #17110b; }
+.strip { --h: clamp(200px, 25vw, 350px); display: flex; overflow: hidden; height: var(--h); padding-bottom: 8px; background: #17110b; }
 .strip i {
-  --slant: 4vw; flex: 1; margin: 0 calc(var(--slant) * -.5 + 4px); background: 50% 47% / auto 108% no-repeat;
+  --slant: 4vw; flex: 1; margin: 0 calc(var(--slant) * -.5 + 4px); background: 50% 47% no-repeat;
+  /* The square stills cover a panel wider than the strip is tall, so nothing ends short of its slanted edge. */
+  background-size: max(100%, (var(--h) - 8px) * 1.08) auto;
   clip-path: polygon(var(--slant) 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%);
 }
 .strip i:first-child { margin-left: -5vw; background-image: url('../film/stills/z-gears.webp'); background-color: #c23320; }
@@ -72,7 +74,7 @@ html[data-look='film'] .tval { font-family: var(--disp); font-size: clamp(28px, 
 html[data-look='film'] .tval.pending { color: var(--muted); }
 html[data-look='film'] .prose th { font: 500 14px/1.5 var(--sans); letter-spacing: 0; text-transform: none; }
 html[data-look='film'] .prose .callout, html[data-look='film'] .cs-contact { border: 0; border-radius: 3px; background: color-mix(in srgb, #eab01f 26%, var(--bg)); }
-html[data-look='film'] .pn { border-radius: 3px; overflow: hidden; }
+html[data-look='film'] .pn { border-radius: 3px; }
 
 /* the last words, on red */
 .end { background: #b02c1a; color: #fff3d6; --accent: #fff3d6; --accent-ink: #17110b; }
@@ -93,7 +95,7 @@ html[data-look='film'] .end .btn-outline:hover { background: #fff3d6; color: #17
   html[data-look='film'] .prose th { font-size: 11px; }
   html[data-look='film'] .bar { gap: 10px; }
   html[data-look='film'] .wordmark { font-size: min(21px, 5.2vw); }
-  .strip { height: 190px; }
+  .strip { --h: 190px; }
   .strip i:nth-child(2) { flex: 1.6; }
   .strip i:nth-child(3) { margin-right: -5vw; }
   .strip i:last-child { display: none; }

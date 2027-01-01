@@ -40,12 +40,12 @@ for (const c of caseStudies) {
 
 for (const theme of ['light', 'dark']) {
   for (const [size, viewport] of Object.entries({ desktop: { width: 1440, height: 900 }, phone: PHONE })) {
-    test(`all text on every case study passes WCAG AA (${theme}, ${size})`, async ({ page }) => {
+    test(`all text on every case study reaches 4.5 to 1 (${theme}, ${size})`, async ({ page }) => {
       await page.addInitScript((t) => localStorage.setItem('theme', t), theme);
       await page.setViewportSize(viewport);
       for (const c of caseStudies) {
         await page.goto(c.href);
-        expect(await lowContrast(page), c.href).toEqual([]);
+        expect(await lowContrast(page, undefined, 4.5), c.href).toEqual([]);
       }
     });
   }
