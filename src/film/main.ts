@@ -103,6 +103,7 @@ export function mount(root: HTMLElement) {
       torch: { darkness: 1 - hunt.lit, at: [pointer.sx * 2 - 1, 1 - pointer.sy * 2] },
       inks: INKS,
     });
+    root.dataset.time = (OBJECT.stop - 0.75).toFixed(3);
   };
 
   const drawScene = (r: Renderer) => {

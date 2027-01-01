@@ -5,6 +5,9 @@ import { test, expect, type Page } from '@playwright/test';
 const root = (page: Page) => page.locator('.film');
 const onPoster = (page: Page) => expect(root(page)).toHaveAttribute('data-shot', 'poster', { timeout: 30_000 });
 
+/** Holds the page's clock still, so nothing moves on the film until the test steps it. Needs page.clock.install before goto. */
+const holdClock = (page: Page) => page.clock.pauseAt(Date.now() + 1000);
+
 /** Notes every change of shot and every caption, with the moment it appeared. */
 async function watch(page: Page) {
   await page.addInitScript(() => {
@@ -72,9 +75,13 @@ test('the pointer finds the plate, three cuts run and the poster leads to the Ca
 });
 
 test('a torch resting away from the plate finds nothing', async ({ page }) => {
+  await page.clock.install();
   await page.goto('/');
+  // data-time appears with the first picture, so the torch is really looking before it is judged.
+  await expect(root(page)).toHaveAttribute('data-time', /./, { timeout: 30_000 });
+  await holdClock(page);
   await page.mouse.move(120, 120, { steps: 4 });
-  await page.waitForTimeout(1500);
+  await page.clock.runFor(1500);
   await expect(root(page)).toHaveAttribute('data-shot', 'dark');
 });
 
@@ -96,9 +103,15 @@ for (const [name, skip] of [
 ] as const) {
   test(`${name} skips the cuts`, async ({ page }) => {
     await watch(page);
+    await page.clock.install();
     await page.goto('/');
+    await holdClock(page);
     await page.getByRole('button', { name: 'Turn the light on' }).click();
-    await expect(root(page)).toHaveAttribute('data-shot', 'cut1', { timeout: 30_000 });
+    // One frame at a time while the shader compiles, so the press lands inside the first cut.
+    await expect.poll(async () => {
+      await page.clock.runFor(20);
+      return root(page).getAttribute('data-shot');
+    }, { timeout: 30_000, intervals: [20] }).toBe('cut1');
     await skip(page);
     await onPoster(page);
     expect((await log(page)).shots.map(([s]) => s)).toEqual(['cut1', 'poster']);
@@ -106,25 +119,28 @@ for (const [name, skip] of [
 }
 
 test('moving runs the film, holding rewinds it and resting freezes it', async ({ page }) => {
+  await page.clock.install();
   await page.goto('/');
   await page.getByRole('button', { name: 'Turn the light on' }).click();
   await onPoster(page);
+  await holdClock(page);
   const time = async () => Number(await root(page).getAttribute('data-time'));
   await expect(root(page)).toHaveAttribute('data-frozen', 'true');
   const frozen = await time();
 
   for (let i = 0; i < 12; i++) {
     await page.mouse.move(800 + i * 30, 300);
-    await page.waitForTimeout(60);
+    await page.clock.runFor(60);
   }
   await expect(root(page)).toHaveAttribute('data-frozen', 'false');
   const ran = await time();
   expect(ran).toBeGreaterThan(frozen);
 
   await page.mouse.down();
-  await page.waitForTimeout(1000);
+  await page.clock.runFor(1000);
   expect(await time()).toBeLessThan(ran);
   await page.mouse.up();
+  await page.clock.runFor(1000);
 
   await expect(root(page)).toHaveAttribute('data-frozen', 'true');
 });
