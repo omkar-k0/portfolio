@@ -1,0 +1,4 @@
+/* Shrikhand and Barlow Condensed are under the SIL Open Font License (fonts/OFL-*.txt). */
+/* Addresses go through the parent folder because the film build also appends this file to src/styles/global.css. */
+@font-face { font-family: 'Shrikhand'; font-weight: 400; font-display: block; src: url('../film/fonts/shrikhand.woff2') format('woff2'); }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 600; font-display: block; src: url('../film/fonts/barlow-condensed-600.woff2') format('woff2'); }

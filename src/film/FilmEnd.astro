@@ -1,0 +1,25 @@
+---
+// The film build's footer on the pages behind the film: the last words, on red. Styled in pages.css.
+import { SITE, LINKS, mailto } from '../config';
+const updated = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+const links = [
+  { label: 'Back to the film', href: '/' },
+  { label: 'GitHub', href: LINKS.github },
+  { label: 'LinkedIn', href: LINKS.linkedin },
+  { label: 'Substack', href: LINKS.substack },
+  { label: 'RSS', href: '/rss.xml' },
+  { label: 'Datenschutz', href: '/datenschutz/' },
+];
+---
+<footer class="end">
+  <div class="stripes" aria-hidden="true"></div>
+  <div class="wrap">
+    <p class="ask">{SITE.seeking.split(' · ')[0]}.</p>
+    <div class="go">
+      <a class="btn" href={mailto()}>Email me</a>
+      <a class="btn btn-outline" href="/hiring/">Hiring details</a>
+    </div>
+    <ul>{links.map((l) => <li><a href={l.href}>{l.label}</a></li>)}</ul>
+    <p class="updated">Last updated {updated}</p>
+  </div>
+</footer>
