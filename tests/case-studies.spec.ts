@@ -2,13 +2,14 @@ import { test, expect } from '@playwright/test';
 import { caseStudies } from '../src/data/projects';
 
 // Case studies and the links that reach them (spec #7). Run against the production build.
+// The film build runs these too, except the tests tagged @old-home, which read today's home page.
 
 const slug = (href: string) => href.split('/')[2];
 // The five Case studies written before #7 keep their own section names; the checks below are for the new ones.
 const EARLIER = new Set(['guidance-reconciliation-engine', 'faultline', 'werkbank', 'fuelcycle', 'portfolio']);
 const NEW = caseStudies.filter((c) => !EARLIER.has(slug(c.href)));
 
-test('every on-site link to a project opens a real page', async ({ page, request }) => {
+test('every on-site link to a project opens a real page', { tag: '@old-home' }, async ({ page, request }) => {
   const hrefs = new Set<string>();
   // Home: all cards are in the page (Show more only hides them), so read every How it works and name link.
   await page.goto('/');
@@ -71,14 +72,13 @@ for (const c of NEW) {
 
 // Shipping gates (#19): no unconfirmed claim reaches a built page, and project links stay on the site.
 test('no built page contains a [CONFIRM] marker', async ({ request }) => {
-  const { readFileSync } = await import('node:fs');
-  const xml = readFileSync('dist/sitemap-0.xml', 'utf8');
+  const xml = await (await request.get('/sitemap-0.xml')).text();
   const paths = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1]).pathname);
   expect(paths.length).toBeGreaterThan(10);
   for (const p of paths) expect(await (await request.get(p)).text(), p).not.toContain('[CONFIRM]');
 });
 
-test('every How it works link and work-index row stays on the site', async ({ page }) => {
+test('every How it works link and work-index row stays on the site', { tag: '@old-home' }, async ({ page }) => {
   await page.goto('/');
   const how = await page.$$eval('#work .slots li', (lis) =>
     lis.filter((li) => li.textContent?.includes('How it works')).map((li) => li.querySelector('a')?.getAttribute('href') ?? '(no link)'),

@@ -2,25 +2,29 @@
 import '../styles/global.css';
 import Nav from '../components/Nav.astro';
 import Footer from '../components/Footer.astro';
+import FilmEnd from '../film/FilmEnd.astro';
+import { FILM } from '../film/on';
 import { SITE } from '../config';
 import Analytics from '@vercel/analytics/astro';
 
-interface Props { title?: string; description?: string }
+// film: the page takes the film build's look (src/film/pages.css) and its footer.
+interface Props { title?: string; description?: string; film?: boolean }
 const {
   title = `${SITE.name} · ${SITE.role}`,
   description = `${SITE.pitch} Case studies with measured results, in finance, data pipelines, operations and NLP.`,
+  film = false,
 } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 ---
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="light" data-look={film ? 'film' : undefined}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
-    <meta name="theme-color" content="#f2f2f0" />
+    <meta name="theme-color" content={film ? '#fbeecf' : '#f2f2f0'} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
@@ -40,7 +44,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <a class="skip" href="#main">Skip to content</a>
     <Nav />
     <main id="main"><slot /></main>
-    <Footer />
+    {film ? <FilmEnd /> : <Footer />}
     <Analytics />
   </body>
 </html>

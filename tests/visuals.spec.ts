@@ -1,16 +1,25 @@
 import { test, expect, type Page } from '@playwright/test';
-import { readFileSync } from 'node:fs';
 import { caseStudies } from '../src/data/projects';
+import { lowContrast } from './contrast';
 
 // Criterion 9 "First visual impression" (docs/SCORING.md), the case-study progress bar and the photo slot.
 // Run against the production build: npm run build && npm test
+// The film build runs these too, except the tests tagged @old-home, which read today's home page.
 
-const PALETTE = {
-  light: { Product: '#1d5c7a', 'Open source': '#44702f', Research: '#a8481f', Tool: '#5c5c5c' },
-  dark: { Product: '#7cc4e4', 'Open source': '#9ccc7f', Research: '#f0956a', Tool: '#9a9a96' },
+// One palette per build, by Playwright project name.
+const PALETTES = {
+  site: {
+    light: { Product: '#1d5c7a', 'Open source': '#44702f', Research: '#a8481f', Tool: '#5c5c5c' },
+    dark: { Product: '#7cc4e4', 'Open source': '#9ccc7f', Research: '#f0956a', Tool: '#9a9a96' },
+  },
+  film: {
+    light: { Product: '#1d5441', 'Open source': '#7d4a04', Research: '#a62a18', Tool: '#565520' },
+    dark: { Product: '#7cc9a5', 'Open source': '#eab01f', Research: '#ff8e73', Tool: '#cfcb7d' },
+  },
 } as const;
-type Theme = keyof typeof PALETTE;
-type Kind = keyof (typeof PALETTE)['light'];
+type Theme = 'light' | 'dark';
+type Kind = keyof (typeof PALETTES)['site']['light'];
+const palette = (theme: Theme) => PALETTES[test.info().project.name as keyof typeof PALETTES][theme];
 
 // Every Case study, from the project data, so a new one is covered as soon as it exists.
 const CASE_STUDIES: Record<string, Kind> = Object.fromEntries(
@@ -37,52 +46,13 @@ async function kindTones(page: Page) {
   );
 }
 
-// Contrast of every text element coloured in a palette colour, against the background behind it.
-async function lowContrast(page: Page, colours: string[]) {
-  return page.evaluate((palette) => {
-    const parse = (c: string) => {
-      const m = c.match(/rgba?\(([^)]+)\)/);
-      if (!m) return null;
-      const [r, g, b, a = 1] = m[1].split(/[ ,/]+/).filter(Boolean).map(Number);
-      return { r, g, b, a };
-    };
-    const lum = ({ r, g, b }: { r: number; g: number; b: number }) => {
-      const f = (v: number) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
-      return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
-    };
-    const bgOf = (el: Element | null): { r: number; g: number; b: number } => {
-      for (let e = el; e; e = e.parentElement) {
-        const c = parse(getComputedStyle(e).backgroundColor);
-        if (c && c.a > 0.5) return c;
-      }
-      return parse(getComputedStyle(document.body).backgroundColor)!;
-    };
-    const bad: string[] = [];
-    for (const el of document.querySelectorAll('body *')) {
-      const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim());
-      if (!own) continue;
-      const cs = getComputedStyle(el);
-      if (cs.visibility === 'hidden' || cs.display === 'none' || !(el as HTMLElement).offsetParent && cs.position !== 'fixed') continue;
-      if (!palette.includes(cs.color)) continue;
-      const fg = parse(cs.color)!;
-      const bg = bgOf(el);
-      const [hi, lo] = [lum(fg), lum(bg)].sort((a, b) => b - a);
-      const ratio = (hi + 0.05) / (lo + 0.05);
-      const size = parseFloat(cs.fontSize);
-      const large = size >= 24 || (size >= 18.66 && Number(cs.fontWeight) >= 700);
-      if (ratio < (large ? 3 : 4.5)) bad.push(`${el.tagName}.${el.className} "${el.textContent!.trim().slice(0, 30)}" ${ratio.toFixed(2)}`);
-    }
-    return bad;
-  }, colours);
-}
-
 for (const theme of ['light', 'dark'] as Theme[]) {
   test.describe(`${theme} theme`, () => {
     test.beforeEach(async ({ page }) => useTheme(page, theme));
 
     // 8.1 The first screen contains Imagery, at desktop and phone sizes.
     for (const [name, vp] of Object.entries({ desktop: DESKTOP, phone: PHONE })) {
-      test(`8.1 hero illustration on the first screen (${name})`, async ({ page }) => {
+      test(`8.1 hero illustration on the first screen (${name})`, { tag: '@old-home' }, async ({ page }) => {
         await page.setViewportSize(vp);
         await page.goto('/');
         const art = page.getByRole('img', { name: /confidence gate/i });
@@ -107,14 +77,14 @@ for (const theme of ['light', 'dark'] as Theme[]) {
       }
       expect(seen.length).toBeGreaterThan(10);
       for (const s of seen) {
-        expect(PALETTE[theme][s.kind as Kind], `unknown kind "${s.kind}" on ${s.page}`).toBeTruthy();
-        expect(s.tone.toLowerCase(), `${s.kind} on ${s.page}`).toBe(PALETTE[theme][s.kind as Kind]);
+        expect(palette(theme)[s.kind as Kind], `unknown kind "${s.kind}" on ${s.page}`).toBeTruthy();
+        expect(s.tone.toLowerCase(), `${s.kind} on ${s.page}`).toBe(palette(theme)[s.kind as Kind]);
       }
     });
 
     // 8.3 Coloured text passes WCAG AA contrast.
     test('8.3 coloured text passes WCAG AA', async ({ page }) => {
-      const colours = Object.values(PALETTE[theme]).map(rgb);
+      const colours = Object.values(palette(theme)).map(rgb);
       for (const p of ['/', '/work/', '/hiring/', '/about/', ...Object.keys(CASE_STUDIES).map((s) => `/work/${s}/`)]) {
         await page.goto(p);
         expect(await lowContrast(page, colours), p).toEqual([]);
@@ -124,7 +94,7 @@ for (const theme of ['light', 'dark'] as Theme[]) {
 }
 
 // 8.4 Every Flagship card shows a product screenshot.
-test('8.4 every Flagship card shows a screenshot', async ({ page }) => {
+test('8.4 every Flagship card shows a screenshot', { tag: '@old-home' }, async ({ page }) => {
   await page.goto('/');
   const cards = page.locator('#work article.flag:not(.extra)');
   await expect(cards).toHaveCount(3);
@@ -138,14 +108,16 @@ test('8.4 every Flagship card shows a screenshot', async ({ page }) => {
 });
 
 // 8.5 Home page height budget, and no third-party requests anywhere.
-test('8.5 home page is under 5,500 px at desktop', async ({ page }) => {
+test('8.5 home page is under 5,500 px at desktop', { tag: '@old-home' }, async ({ page }) => {
   await page.goto('/');
   const h = await page.evaluate(() => document.documentElement.scrollHeight);
   expect(h).toBeLessThan(5500);
 });
 
-test('8.5 no page requests another host', async ({ page, baseURL }) => {
-  const xml = readFileSync('dist/sitemap-0.xml', 'utf8');
+test('8.5 no page requests another host', async ({ page, request, baseURL }) => {
+  // Every page in the sitemap, each until the network is quiet: close to 30 s on a busy machine.
+  test.slow();
+  const xml = await (await request.get('/sitemap-0.xml')).text();
   const paths = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1]).pathname);
   expect(paths.length).toBeGreaterThan(5);
   const own = new URL(baseURL!).host;
@@ -170,7 +142,7 @@ test.describe('progress bar', () => {
       const bar = page.locator('[data-progress]');
       // Shown (by its script), even while it is still 0 px wide at the top of the page.
       expect(await bar.evaluate((el) => getComputedStyle(el).display)).not.toBe('none');
-      expect(await bar.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(rgb(PALETTE.light[kind]));
+      expect(await bar.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(rgb(palette('light')[kind]));
       expect(await bar.getAttribute('aria-hidden')).toBe('true');
       const box = (await bar.boundingBox())!;
       expect(box.y).toBe(0);
@@ -206,10 +178,10 @@ test.describe('progress bar', () => {
     }
   });
 
-  test('not shown without JavaScript', async ({ browser }) => {
+  test('not shown without JavaScript', async ({ browser, baseURL }) => {
     const ctx = await browser.newContext({ javaScriptEnabled: false });
     const page = await ctx.newPage();
-    await page.goto('http://localhost:4322/work/faultline/');
+    await page.goto(`${baseURL}/work/faultline/`);
     const bar = page.locator('[data-progress]');
     await expect(bar).toHaveCount(1);
     expect(await bar.evaluate((el) => getComputedStyle(el).display)).toBe('none');
@@ -218,7 +190,7 @@ test.describe('progress bar', () => {
 });
 
 // Photo slot: renders nothing until SITE.photo is set.
-test('no photo or empty frame while no photo is configured', async ({ page }) => {
+test('no photo or empty frame while no photo is configured', { tag: '@old-home' }, async ({ page }) => {
   for (const p of ['/', '/hiring/', '/about/']) {
     await page.goto(p);
     await expect(page.locator('[data-photo]'), p).toHaveCount(0);
@@ -226,7 +198,7 @@ test('no photo or empty frame while no photo is configured', async ({ page }) =>
 });
 
 // Hover polish respects reduced motion.
-test('cards do not move under reduced motion', async ({ page }) => {
+test('cards do not move under reduced motion', { tag: '@old-home' }, async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
   const card = page.locator('#work .cover').first();
@@ -234,7 +206,7 @@ test('cards do not move under reduced motion', async ({ page }) => {
   expect(await card.evaluate((el) => getComputedStyle(el).transform)).toBe('none');
 });
 
-test('cards lift on hover', async ({ page }) => {
+test('cards lift on hover', { tag: '@old-home' }, async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/');
   const card = page.locator('#work .cover').first();

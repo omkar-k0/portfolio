@@ -1,0 +1,105 @@
+/* The pages behind the film. The film build appends this to src/styles/global.css (astro.config.mjs),
+   so a normal build carries none of it. Astro adds an attribute to each part of a scoped selector, which is why
+   the overrides start from html[data-look='film'] and some repeat a class to outweigh it. */
+
+/* Project kind colours, on every page of the film build, so a kind looks the same wherever it appears. */
+:root:root { --product: #1d5441; --oss: #7d4a04; --research: #a62a18; --tool: #565520; }
+:root:root[data-theme='dark'] { --product: #7cc9a5; --oss: #eab01f; --research: #ff8e73; --tool: #cfcb7d; }
+
+/* Paper, and at night the table. */
+:root[data-look='film'] {
+  --bg: #fbeecf; --surface: #fff8e6; --ink: #17110b; --muted: #5d4c38;
+  --rule: rgba(28, 23, 18, .16); --rule-strong: rgba(28, 23, 18, .36);
+  --accent-ink: #fff3d6; --max: 1240px;
+  --disp: 'Shrikhand', 'Cooper Black', Georgia, serif;
+  --cond: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+}
+:root[data-look='film'][data-theme='dark'] {
+  --bg: #17110b; --surface: #251b11; --ink: #fff3d6; --muted: #cdbb9a;
+  --rule: rgba(255, 240, 207, .18); --rule-strong: rgba(255, 240, 207, .38);
+  --accent-ink: #17110b;
+}
+
+/* header */
+html[data-look='film'] .nav { background: var(--bg); backdrop-filter: none; }
+html[data-look='film'] .bar { height: 64px; }
+html[data-look='film'] .wordmark { font: 400 21px/1 var(--disp); padding: 11px 0; white-space: nowrap; }
+html[data-look='film'] .items { gap: 26px; }
+html[data-look='film'] .item { font: 400 16px/1.5 var(--sans); color: var(--ink); padding: 10px 0; }
+html[data-look='film'] .item:hover, html[data-look='film'] .item[aria-current='page'] {
+  text-decoration: underline; text-underline-offset: 7px; text-decoration-thickness: 2px; text-decoration-color: var(--research);
+}
+html[data-look='film'] .theme, html[data-look='film'] .menu-btn { height: 44px; min-width: 44px; border-color: var(--rule-strong); border-radius: 3px; }
+html[data-look='film'] .menu-btn { font: 500 15px/1 var(--sans); padding: 0 16px; }
+
+/* controls and small words */
+html[data-look='film'] .btn { font: 600 20px/1 var(--cond); letter-spacing: 0; justify-content: center; min-height: 46px; padding: 0 22px; border-width: 2px; border-radius: 3px; }
+html[data-look='film'] .textlink { font: 500 16px/1.5 var(--sans); }
+html[data-look='film'] .label { font: 500 14px/1.5 var(--sans); letter-spacing: 0; text-transform: none; }
+html[data-look='film'] .tag { font: 500 13px/1.3 var(--sans); letter-spacing: 0; text-transform: none; padding: 3px 9px; border-radius: 3px; }
+
+/* the posters */
+.strip { --h: clamp(200px, 25vw, 350px); display: flex; overflow: hidden; height: var(--h); padding-bottom: 8px; background: #17110b; }
+.strip i {
+  --slant: 4vw; flex: 1; margin: 0 calc(var(--slant) * -.5 + 4px); background: 50% 47% no-repeat;
+  /* The square stills cover a panel wider than the strip is tall, so nothing ends short of its slanted edge. */
+  background-size: max(100%, (var(--h) - 8px) * 1.08) auto;
+  clip-path: polygon(var(--slant) 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%);
+}
+.strip i:first-child { margin-left: -5vw; background-image: url('../film/stills/z-gears.webp'); background-color: #c23320; }
+.strip i:nth-child(2) { background-image: url('../film/stills/z-crack.webp'); background-color: #eab01f; }
+.strip i:nth-child(3) { background-image: url('../film/stills/z-drop.webp'); background-color: #1d5441; }
+.strip i:last-child { margin-right: -5vw; background-image: url('../film/stills/z-sift.webp'); background-color: #f0dfba; }
+
+/* The title, on the dark. --tone stays the theme's kind colour; --lit is the same kind made for a dark ground. */
+html[data-look='film'] .cs-head {
+  --ink: #fff3d6; --muted: #d8c6a4; --accent: #fff3d6; --accent-ink: #17110b;
+  background: #17110b; color: #fff3d6; border: 0; margin-bottom: 0;
+}
+html[data-look='film'] .cs-head[data-kind='Product'] { --lit: #7cc9a5; }
+html[data-look='film'] .cs-head[data-kind='Open source'] { --lit: #eab01f; }
+html[data-look='film'] .cs-head[data-kind='Research'] { --lit: #ff8e73; }
+html[data-look='film'] .cs-head[data-kind='Tool'] { --lit: #cfcb7d; }
+html[data-look='film'] .cs-head .sw { background: var(--lit); }
+html[data-look='film'] .cs-head > .wrap.wrap { padding-top: 26px; padding-bottom: 52px; }
+html[data-look='film'] .cs-head h1 { font: 400 clamp(34px, 5.4vw, 72px)/1.04 var(--disp); letter-spacing: -.02em; text-wrap: balance; overflow-wrap: anywhere; }
+html[data-look='film'] .cs-head .q { font-style: normal; }
+
+/* the reading */
+html[data-look='film'] .prose h2 { font: 600 clamp(27px, 2.8vw, 38px)/1.06 var(--cond); letter-spacing: -.01em; text-wrap: balance; }
+html[data-look='film'] .tldr { border: 0; border-top: 10px solid var(--tone); margin-top: 40px; padding: 22px 24px; }
+html[data-look='film'] .tldr-h { font: 600 26px/1.1 var(--cond); }
+html[data-look='film'] .tldr.tldr dd { font-size: 16px; }
+html[data-look='film'] .tval { font-family: var(--disp); font-size: clamp(28px, 3.1vw, 42px); color: var(--tone); overflow-wrap: anywhere; }
+html[data-look='film'] .tval.pending { color: var(--muted); }
+html[data-look='film'] .prose th { font: 500 14px/1.5 var(--sans); letter-spacing: 0; text-transform: none; }
+html[data-look='film'] .prose .callout, html[data-look='film'] .cs-contact { border: 0; border-radius: 3px; background: color-mix(in srgb, #eab01f 26%, var(--bg)); }
+html[data-look='film'] .pn { border-radius: 3px; }
+
+/* the last words, on red */
+.end { background: #b02c1a; color: #fff3d6; --accent: #fff3d6; --accent-ink: #17110b; }
+.end .stripes { height: 54px; background: repeating-linear-gradient(115deg, #17110b 0 52px, #fff3d6 52px 104px); }
+.end .wrap { padding-top: 22px; padding-bottom: 30px; }
+.end .ask { font: 400 clamp(24px, 3.2vw, 42px)/1.15 var(--disp, serif); max-width: 22em; text-wrap: balance; }
+.end .go { display: flex; flex-wrap: wrap; gap: 12px; margin: 26px 0 32px; }
+html[data-look='film'] .end .btn-outline { color: #fff3d6; border-color: #fff3d6; }
+html[data-look='film'] .end .btn-outline:hover { background: #fff3d6; color: #17110b; }
+.end ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 26px; font-size: 16px; }
+.end li a { display: inline-flex; min-height: 44px; align-items: center; text-underline-offset: 5px; text-decoration-thickness: 1px; }
+.end .updated { font-size: 14px; margin-top: 12px; }
+
+@media (max-width: 720px) {
+  html[data-look='film'] .items { top: 64px; gap: 2px; padding: 10px var(--margin) 22px; align-items: stretch; }
+  /* Inline, a link's padding takes no room, and the tap areas of neighbouring rows overlap. */
+  html[data-look='film'] .items .item { display: block; }
+  html[data-look='film'] .items .btn { margin-top: 8px; }
+  /* The larger header words would widen tables that already fill a phone. */
+  html[data-look='film'] .prose th { font-size: 11px; }
+  html[data-look='film'] .bar { gap: 10px; }
+  html[data-look='film'] .wordmark { font-size: min(21px, 5.2vw); }
+  .strip { --h: 190px; }
+  .strip i:nth-child(2) { flex: 1.6; }
+  .strip i:nth-child(3) { margin-right: -5vw; }
+  .strip i:last-child { display: none; }
+  .end .stripes { height: 34px; }
+}

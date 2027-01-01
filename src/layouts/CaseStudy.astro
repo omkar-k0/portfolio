@@ -3,6 +3,9 @@ import Base from './Base.astro';
 import EvidenceTag from '../components/EvidenceTag.astro';
 import { caseStudyChain, type Metric } from '../data/projects';
 import { CV, mailto } from '../config';
+// Keep the film imports last: above the others they reorder the inlined styles of a normal build.
+import PosterStrip from '../film/PosterStrip.astro';
+import { FILM } from '../film/on';
 
 interface Props {
   title: string;
@@ -26,13 +29,16 @@ const { prev, next } = caseStudyChain(Astro.url.pathname);
 const fullToc = reproduce ? [...toc, { id: 'reproduce', label: 'Reproduce it' }] : toc;
 // The crumb starts with the Project kind ("Open source · 02"); it sets the page's colour.
 const kind = crumb.split(' · ')[0];
+// The film replaces the home page, so its work section is gone and these links go to the list of all work.
+const allWork = FILM ? { href: '/work/', hint: 'The full list' } : { href: '/#work', hint: 'Back to the flagships' };
 ---
-<Base title={`${title} · Case study · Omkar Khadilkar`} description={description}>
+<Base title={`${title} · Case study · Omkar Khadilkar`} description={description} film={FILM}>
   <div class="progress" data-progress data-kind={kind} aria-hidden="true" hidden></div>
+  {FILM && <PosterStrip />}
   <article class="cs" data-kind={kind}>
     <header class="cs-head" data-kind={kind}>
      <div class="wrap">
-      <p class="label crumb"><i class="sw" aria-hidden="true"></i><a href="/#work">Work</a> · {crumb}</p>
+      <p class="label crumb"><i class="sw" aria-hidden="true"></i><a href={allWork.href}>Work</a> · {crumb}</p>
       <h1>{title}</h1>
       <p class="q">{question}</p>
       <div class="cs-links">
@@ -112,7 +118,7 @@ const kind = crumb.split(' · ')[0];
       </div>
       <nav class="pn" aria-label="More case studies">
         {prev ? <a href={prev.href}><span class="label">← Previous</span>{prev.label}</a> : <span />}
-        <a href="/#work" class="all"><span class="label">All work</span>Back to the flagships</a>
+        <a href={allWork.href} class="all"><span class="label">All work</span>{allWork.hint}</a>
         {next ? <a href={next.href} class="right"><span class="label">Next →</span>{next.label}</a> : <span />}
       </nav>
     </footer>

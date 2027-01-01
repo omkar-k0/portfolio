@@ -41,9 +41,9 @@ npm test         # Playwright checks on the built site (uses your installed Chro
 
 ## Film
 
-The site is being rebuilt as a short film, in steps. It stays off until it launches: `FILM=on npm run build` (PowerShell: `$env:FILM='on'; npm run build`) swaps the home page for the film, and a normal build is unchanged. So far it has the dark opening and the faultline scene. Its code is in `src/film/`, its words in `src/data/film.ts`, and its two typefaces (Shrikhand, Barlow Condensed) with their licences in `src/film/fonts/`.
+The site is being rebuilt as a short film, in steps. It stays off until it launches: `FILM=on npm run build` (PowerShell: `$env:FILM='on'; npm run build`) swaps the home page for the film, and a normal build is unchanged. So far it has the dark opening, the faultline scene and the Case study pages in the film's look: its colours, posters above each title and a red footer (`src/film/pages.css`). Its code is in `src/film/`, its words in `src/data/film.ts`, and its two typefaces (Shrikhand, Barlow Condensed) with their licences in `src/film/fonts/`.
 
-`npm test` runs today's tests on `dist/` (build it first) and `tests/film.spec.ts` on a film build that it makes itself in `dist-film/`.
+`npm test` runs today's tests on `dist/` (build it first). On a film build that it makes itself in `dist-film/` it runs `tests/film.spec.ts`, `tests/case-look.spec.ts` (same words in both builds, contrast, header and footer) and the Case study tests again, leaving out those tagged `@old-home`.
 
 ## Photo
 
