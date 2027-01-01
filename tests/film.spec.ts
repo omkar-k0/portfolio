@@ -49,7 +49,7 @@ function expectCalm(shots: [string, number][]) {
 async function expectPosterThenCaseStudy(page: Page) {
   await onPoster(page);
   await expect(page.getByRole('heading', { level: 1, name: 'faultline' })).toBeVisible();
-  await expect(page.getByText('I broke this data on purpose.')).toBeVisible();
+  await expect(page.getByText('I broke this data on purpose.', { exact: true })).toBeVisible();
   await expect(page.getByText('Source: eval/results/heldout/triage.md')).toBeVisible();
   await page.getByRole('link', { name: 'Case study' }).click();
   await expect(page).toHaveURL(/\/work\/faultline\/$/);
