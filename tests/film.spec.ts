@@ -49,6 +49,8 @@ function expectCalm(shots: [string, number][]) {
 async function expectPosterThenCaseStudy(page: Page) {
   await onPoster(page);
   await expect(page.getByRole('heading', { level: 1, name: 'faultline' })).toBeVisible();
+  // The approved poster sets the name on a slab, all of it.
+  expect(await page.locator('.poster h1').evaluate((h) => h.scrollWidth - h.clientWidth), 'name wider than its slab').toBeLessThanOrEqual(1);
   await expect(page.getByText('I broke this data on purpose.', { exact: true })).toBeVisible();
   await expect(page.getByText('Source: eval/results/heldout/triage.md')).toBeVisible();
   await page.getByRole('link', { name: 'Case study' }).click();

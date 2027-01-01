@@ -62,6 +62,13 @@ export function mount(root: HTMLElement) {
     210, 'cubic-bezier(.1,.8,.2,1)',
   );
 
+  // A long word does not wrap, so the name shrinks until its slab holds all of it.
+  const fitTitle = () => {
+    title.style.fontSize = '';
+    let size = parseFloat(getComputedStyle(title).fontSize);
+    while (title.scrollWidth > title.clientWidth + 1 && size > 32) title.style.fontSize = `${(size -= 2)}px`;
+  };
+
   const freeze = () => {
     waiting = false;
     scene.skip();
@@ -70,6 +77,9 @@ export function mount(root: HTMLElement) {
     opening.hidden = true;
     poster.hidden = false;
     show('poster');
+    fitTitle();
+    // The name may be measured before its typeface has arrived.
+    void document.fonts.ready.then(fitTitle);
     move([{ transform: 'scale(1.06) rotate(.7deg)' }, { transform: 'none' }], 190, 'cubic-bezier(.2,1.4,.4,1)');
     $('.sr').textContent = [...poster.querySelectorAll('h1, .line, .sub')].map((e) => e.textContent).join(' ');
     if (keyboard) title.focus({ preventScroll: true });
@@ -246,7 +256,10 @@ export function mount(root: HTMLElement) {
     if (e.key !== 'Tab') e.preventDefault();
   });
 
-  addEventListener('resize', () => (dirty = true));
+  addEventListener('resize', () => {
+    dirty = true;
+    if (!poster.hidden) fitTitle();
+  });
 
   // The object hides somewhere in the right half, clear of the words.
   const r = Math.random();
