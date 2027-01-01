@@ -116,8 +116,12 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
     let size = parseFloat(getComputedStyle(title).fontSize);
     while (title.offsetWidth > poster.clientWidth && size > 32) title.style.fontSize = `${(size -= 2)}px`;
     title.style.width = title.style.maxWidth = '';
-    // A name over several lines also has to leave room for the words under it.
-    while (poster.offsetHeight > sheet.clientHeight * 0.8 && size > 32) title.style.fontSize = `${(size -= 2)}px`;
+    // The approved posters give a name two lines, or three when it is long, and leave room for the words under it.
+    // The factors are that many lines of slab, in font sizes.
+    const slab = title.textContent!.length > 24 ? 3.3 : 2.3;
+    while ((title.offsetHeight > size * slab + 12 || poster.offsetHeight > sheet.clientHeight * 0.8) && size > 32) {
+      title.style.fontSize = `${(size -= 2)}px`;
+    }
   };
 
   /** Takes away the line-up and the panel that grew over it. */

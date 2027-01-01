@@ -329,6 +329,17 @@ test('every project opens from the line-up with its name, facts and a Case study
     expect(captions.join(' ').match(/\d[\d,.]*\d|\d/g) ?? [], `${study.name}: numbers against the Source`).toEqual(NUMBERS[slug] ?? []);
     await expect(root(page), `${study.name}: object not drawn`).toHaveAttribute('data-object', scene.object);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(scene.name);
+    // The approved posters: a name on two lines at most, and the one very long name on three.
+    const lines = await page.locator('.poster h1').evaluate((h: HTMLElement) => {
+      const words = document.createRange();
+      words.selectNodeContents(h);
+      // Measured flat: the slab is tilted and slams in.
+      h.style.animation = h.style.transform = 'none';
+      const tops = new Set([...words.getClientRects()].map((r) => Math.round(r.top)));
+      h.style.animation = h.style.transform = '';
+      return tops.size;
+    });
+    expect(lines, `${study.name}: lines of the name`).toBeLessThanOrEqual(slug === 'guidance-reconciliation-engine' ? 3 : 2);
     await expect(page.getByRole('link', { name: 'Case study' })).toHaveAttribute('href', study.href);
     // The browser's own fetch: a second client reusing a connection the server just closed gets a reset.
     expect(await page.evaluate(async (href) => (await fetch(href)).status, study.href), `${study.name}: Case study address`).toBe(200);
