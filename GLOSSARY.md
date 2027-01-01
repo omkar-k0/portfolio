@@ -47,3 +47,35 @@ _Avoid_: visuals (when only imagery is meant), graphics
 **Data graphic**:
 A chart or diagram drawn from a measured result.
 _Avoid_: visual, illustration
+
+## Film
+
+The words for the home page as a short film. It is built only with `FILM=on` until launch.
+
+**Film**:
+The home page that replaces today's: a dark opening, the projects as scenes, and an ending.
+_Avoid_: animation, experience
+
+**Line-up**:
+The screen of panels, one per project, from which the visitor picks the next scene.
+_Avoid_: menu, grid, gallery
+
+**Scene**:
+One project in the film: three short cuts, each with one fact, then its poster.
+_Avoid_: slide, section
+
+**Poster**:
+The frozen last picture of a scene, with the project's name, story, Source and Case study link.
+_Avoid_: card, freeze frame (when the whole screen is meant)
+
+**Object**:
+The thing that stands for a project, drawn by code, such as faultline's breaking plate.
+_Avoid_: model, asset, prop
+
+**Torch**:
+The pool of light that follows the visitor's pointer or finger in the dark opening.
+_Avoid_: cursor, spotlight
+
+**Ending**:
+The last scene, after every project, where the visitor meets Omkar and gets the contact links.
+_Avoid_: outro, credits

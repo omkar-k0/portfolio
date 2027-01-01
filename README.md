@@ -5,7 +5,7 @@ Source of [omkarkhadilkar.dev](https://omkarkhadilkar.dev): an Applied AI Engine
 ## Principles
 
 - **No number without a source.** Every figure on the site lives in `src/data/projects.ts` with its evidence level (`measured`, `backtested`, `synthetic`, `pending`) and the file it came from. Unmeasured results show as pending, never estimated.
-- **Readable first.** Static HTML, content visible without JavaScript, `prefers-reduced-motion` respected, no WebGL.
+- **Readable first.** Static HTML, content visible without JavaScript, `prefers-reduced-motion` respected, no WebGL. The film (below) changes this where it is turned on: its objects are drawn with WebGL ([why](docs/adr/0001-webgl-for-the-film.md)).
 - **No third-party requests.** Fonts (IBM Plex Sans and Mono) are self-hosted via Fontsource, so visitors' IP addresses are not sent to Google.
 - **Light by default**, dark on request (stored per browser).
 
@@ -38,6 +38,12 @@ npm test         # Playwright checks on the built site (uses your installed Chro
 `tests/visuals.spec.ts` checks scoring criterion 9 (first visual impression), the case-study reading-progress bar and the photo slot against the production build. `tests/case-studies.spec.ts` checks that every on-site project link opens a real page, that Previous / Next runs through every Case study in work-index order, and that each new Case study has the required sections and a captioned screenshot (CovexA, company software, shows a diagram instead). `tests/covexa.spec.ts` checks the CovexA role, credit, diagram and sources. `tests/about-agents.spec.ts` checks the About page's "How I build with agents" section and that the section numbers run in order. `tests/trackpad.spec.ts` also checks that the Wireless Trackpad Case study shows the app's Mac and iPhone screenshots, copied from that repository's `docs/screenshots`. Two shipping gates fail the build if any page contains `[CONFIRM]` or if a "How it works" link or work-index row leaves the site. Both suites take the list of Case studies from `src/data/projects.ts`. `scripts/capture-shot.mjs` turns part of a built page into a WebP screenshot for a home card.
 
 `public/sources/esg-regression.json` (and the raw `.txt`) is the Source for the ESG and bond spreads Case study. `scripts/esg-results.py` makes it by running the ESG repository's own `scripts/regression.py`, unchanged, on its committed panel data. See the script for the commands.
+
+## Film
+
+The site is being rebuilt as a short film, in steps. It stays off until it launches: `FILM=on npm run build` (PowerShell: `$env:FILM='on'; npm run build`) swaps the home page for the film, and a normal build is unchanged. So far it has the dark opening and the faultline scene. Its code is in `src/film/`, its words in `src/data/film.ts`, and its two typefaces (Shrikhand, Barlow Condensed) with their licences in `src/film/fonts/`.
+
+`npm test` runs today's tests on `dist/` (build it first) and `tests/film.spec.ts` on a film build that it makes itself in `dist-film/`.
 
 ## Photo
 

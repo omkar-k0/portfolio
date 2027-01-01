@@ -1,15 +1,32 @@
 import { defineConfig, devices } from '@playwright/test';
 
+const desktop = { ...devices['Desktop Chrome'], channel: process.env.PW_CHANNEL ?? 'chrome', viewport: { width: 1440, height: 900 } };
+const FILM = /film\.spec\.ts/;
+
 // One seam: the production build, served locally, checked in a real browser.
+// Until the film launches there are two builds: today's site (`npm run build`) and the film (FILM=on).
 export default defineConfig({
   testDir: 'tests',
   fullyParallel: true,
   reporter: [['list']],
-  use: { baseURL: 'http://localhost:4322', ...devices['Desktop Chrome'], channel: process.env.PW_CHANNEL ?? 'chrome', viewport: { width: 1440, height: 900 } },
-  webServer: {
-    command: 'npx astro preview --port 4322',
-    url: 'http://localhost:4322',
-    reuseExistingServer: !process.env.CI,
-    timeout: 60_000,
-  },
+  projects: [
+    { name: 'site', testIgnore: FILM, use: { ...desktop, baseURL: 'http://localhost:4322' } },
+    { name: 'film', testMatch: FILM, use: { ...desktop, baseURL: 'http://localhost:4323' } },
+  ],
+  webServer: [
+    {
+      command: 'npx astro preview --port 4322',
+      url: 'http://localhost:4322',
+      reuseExistingServer: !process.env.CI,
+      timeout: 60_000,
+    },
+    {
+      // Builds the film itself, and never reuses a server, so the tests cannot run on an older film.
+      command: 'npx astro build --outDir dist-film && node scripts/glossary.mjs dist-film && npx astro preview --outDir dist-film --port 4323',
+      env: { FILM: 'on' },
+      url: 'http://localhost:4323',
+      reuseExistingServer: false,
+      timeout: 120_000,
+    },
+  ],
 });

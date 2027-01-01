@@ -1,0 +1,69 @@
+---
+// The home page of the film build (FILM=on, see astro.config.mjs). It has its own document,
+// because the site's header and footer carry contact links and the film shows none before its ending.
+import '@fontsource/ibm-plex-sans/400.css';
+import './film.css';
+import Analytics from '@vercel/analytics/astro';
+import { SITE } from '../config';
+import { filmScenes } from '../data/film';
+
+const scene = filmScenes[0];
+const title = `${SITE.name} · ${SITE.role}`;
+const description = `${SITE.pitch} Case studies with measured results, in finance, data pipelines, operations and NLP.`;
+const canonical = new URL('/', Astro.site);
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <meta name="theme-color" content="#17110b" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content={new URL('/og.png', Astro.site)} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="alternate" type="application/rss+xml" title="Case studies and notes" href="/rss.xml" />
+  </head>
+  <body>
+    <main class="film" data-shot="dark" data-frozen="false">
+      <div class="sheet">
+        <div class="stage"><canvas aria-hidden="true"></canvas></div>
+        <div class="shade" aria-hidden="true"></div>
+        <p class="cap" aria-hidden="true"></p>
+        <i class="mat top" aria-hidden="true"></i><i class="mat bottom" aria-hidden="true"></i>
+        <div class="pan">
+          <div class="say opening">
+            <h1>Something is hiding in the dark.</h1>
+            <p class="sub">The lights are off. Your pointer is the torch.</p>
+            <div class="acts"><button type="button" id="light">Turn the light on</button></div>
+          </div>
+          <div class="say poster" data-facts={JSON.stringify(scene.facts)} hidden>
+            <h1 tabindex="-1">{scene.name}</h1>
+            <p class="line">{scene.headline}</p>
+            <p class="sub">{scene.story}</p>
+            <p class="src">Source: {scene.source}</p>
+            <div class="acts"><a href={scene.href}>Case study</a></div>
+          </div>
+          <div class="foot">
+            <span class="try">Move to run the film. Hold to rewind.</span>
+            <a href="/datenschutz/">Privacy</a>
+          </div>
+        </div>
+        <p class="sr" aria-live="polite"></p>
+      </div>
+    </main>
+    <Analytics />
+    <script>
+      import { mount } from './main';
+      mount(document.querySelector('.film')!);
+    </script>
+  </body>
+</html>
