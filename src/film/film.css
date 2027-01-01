@@ -27,7 +27,6 @@ html, body { margin: 0; height: 100%; overflow: hidden; }
 .film[data-shot='poster'][data-frozen='false'] .shade { opacity: 1; }
 .film:is([data-shot='dark'], [data-shot='found']) .shade { opacity: 1; background: linear-gradient(0deg, rgba(14, 9, 5, .9), transparent 42%); }
 
-/* words */
 .pan { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 clamp(20px, 4cqw, 64px) 14px; pointer-events: none; }
 .pan a, .pan button, .pan .poster { pointer-events: auto; }
 h1 { margin: 0; font: 400 clamp(40px, 5.4cqw, 76px)/.98 var(--disp); letter-spacing: -.01em; text-wrap: balance; outline: 0; }

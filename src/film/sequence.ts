@@ -1,7 +1,7 @@
 // The timing of one scene: three cuts, then a poster whose film runs only while a hand moves.
 // No page or canvas here.
 
-/** Seconds per cut. Their sum of any two stays near a second, so the picture changes at most twice a second. */
+/** Seconds per cut. Any two together last over a second, so the picture changes at most twice a second. */
 export const CUT_SECONDS = [0.56, 0.56, 0.72] as const;
 
 const FILM_BEFORE_FREEZE = 1.35;
