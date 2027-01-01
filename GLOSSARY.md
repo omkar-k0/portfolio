@@ -76,6 +76,10 @@ _Avoid_: model, asset, prop
 The pool of light that follows the visitor's pointer or finger in the dark opening.
 _Avoid_: cursor, spotlight
 
+**Progress**:
+The projects a visitor has opened and when the visit began, kept in the browser tab until it closes.
+_Avoid_: session, history, save
+
 **Ending**:
 The last scene, after every project, where the visitor meets Omkar and gets the contact links.
 _Avoid_: outro, credits

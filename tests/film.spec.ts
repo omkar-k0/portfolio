@@ -1,8 +1,10 @@
 import { test, expect, type Page } from '@playwright/test';
 import { caseStudies } from '../src/data/projects';
 import { filmScenes } from '../src/data/film';
+import { LINKS, SITE } from '../src/config';
 
-// The film's dark opening (spec #28, ticket #29) and its line-up and scenes (ticket #30).
+// The film's dark opening (spec #28, ticket #29), its line-up and scenes (ticket #30), and its stories, saved
+// progress and ending (ticket #31).
 // Runs on the build made with FILM=on.
 
 const root = (page: Page) => page.locator('.film');
@@ -283,6 +285,30 @@ test('without WebGL the button still reaches the poster', async ({ page }) => {
 const panel = (page: Page, slug: string) => page.locator(`.panels button[data-slug="${slug}"]`);
 const slugOf = (href: string) => href.split('/')[2];
 
+/** Projects whose Source visitors cannot open: CovexA's installer and two university papers. */
+const NOT_PUBLIC = ['covexa', 'finbert-fusion', 'dax'];
+
+/** Links that reach Omkar, anywhere in the page, hidden parts included. */
+const contacts = (page: Page) =>
+  page.$$eval('a[href]', (as) => as.map((a) => a.getAttribute('href')!).filter((h) => /^(mailto:|tel:)|\.pdf$|github\.com|linkedin|substack/.test(h)));
+
+const opened = (page: Page, count: number) => expect(page.getByText(`${count} of ${caseStudies.length} opened`)).toBeVisible();
+
+/** Opens the next unopened project from the line-up, skipping its cuts. */
+async function openNext(page: Page) {
+  await page.getByRole('button', { name: 'Pick one for me' }).click();
+  await page.keyboard.press('Space');
+  await onPoster(page);
+}
+
+async function openFirst(page: Page) {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Turn the light on' }).click();
+  await page.keyboard.press('Space');
+  await onPoster(page);
+}
+const toLineup = (page: Page) => page.getByRole('button', { name: 'Back to the line-up' }).click();
+
 /** The numbers each scene's captions must show, typed as read from the Source named beside them. */
 const NUMBERS: Record<string, string[]> = {
   faultline: ['48', '35', '3'], // faultline eval/results/heldout/triage.md: 35 of 48 exact, 3 wrong
@@ -341,6 +367,15 @@ test('every project opens from the line-up with its name, facts and a Case study
     });
     expect(lines, `${study.name}: lines of the name`).toBeLessThanOrEqual(slug === 'guidance-reconciliation-engine' ? 3 : 2);
     await expect(page.getByRole('link', { name: 'Case study' })).toHaveAttribute('href', study.href);
+    // Ticket #31: headline, story and Source line on every poster, and no way to reach Omkar from it.
+    await expect(page.locator('.poster .line')).toHaveText(scene.headline!);
+    await expect(page.locator('.poster .sub')).toHaveText(scene.story!);
+    if (/\d/.test(`${scene.headline} ${scene.story}`)) expect(scene.source, `${study.name}: a number without a Source`).toBeTruthy();
+    if (scene.source) await expect(page.locator('.poster .src'), study.name).toHaveText(`Source: ${scene.source}`);
+    else await expect(page.locator('.poster .src'), study.name).toBeHidden();
+    await expect(page.locator('.poster .src'), `${study.name}: says not public when visitors cannot open the Source`)
+      .toHaveText(NOT_PUBLIC.includes(slug) ? /\(not public\)/ : /^(?!.*not public)/);
+    expect(await contacts(page), `${study.name}: contact link on a poster`).toEqual([]);
     // The browser's own fetch: a second client reusing a connection the server just closed gets a reset.
     expect(await page.evaluate(async (href) => (await fetch(href)).status, study.href), `${study.name}: Case study address`).toBe(200);
   }
@@ -390,4 +425,114 @@ test('opened panels turn to colour and show the name, and Pick one for me opens 
   await expect(page.getByText(`3 of ${total} opened`)).toBeVisible();
   // The skips above came right after their picks.
   expectCalm((await log(page)).changes);
+});
+
+test('a visit left for a Case study carries on, reaches the ending and starts again', async ({ page, request }) => {
+  test.setTimeout(240_000);
+  const total = caseStudies.length;
+  const from = Date.now();
+  await openFirst(page);
+  for (let i = 2; i <= total / 2; i++) {
+    await toLineup(page);
+    expect(await contacts(page), 'contact link on the line-up').toEqual([]);
+    await openNext(page);
+  }
+
+  // Away to a Case study and back by the browser's button.
+  await page.getByRole('link', { name: 'Case study' }).click();
+  await expect(page).toHaveURL(/\/work\/.+\/$/);
+  await page.goBack();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('The line-up.');
+  await opened(page, total / 2);
+  await expect(page.locator('.panels button.seen')).toHaveCount(total / 2);
+
+  // And once more by the Case study's own link back.
+  await openNext(page);
+  await page.getByRole('link', { name: 'Case study' }).click();
+  await page.getByRole('link', { name: 'Back to the film' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('The line-up.');
+  await opened(page, total / 2 + 1);
+
+  for (let i = total / 2 + 2; i <= total; i++) {
+    await openNext(page);
+    if (i < total) await toLineup(page);
+  }
+  await expect(page.getByRole('button', { name: 'Back to the line-up' })).toBeHidden();
+  expect(await contacts(page), 'contact link on the last poster').toEqual([]);
+  await page.getByRole('button', { name: 'One more thing' }).click();
+
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(SITE.name);
+  await expect(page.getByText('I find what is hiding.', { exact: true })).toBeVisible();
+  const words = await page.locator('.finale .sub').innerText();
+  expect(words).toContain('I build AI systems that know when they are unsure');
+  expect(words).toContain(`opened all\u00a0${total}`);
+  // The clock started with the visit, not with the return from a Case study.
+  const [, amount, unit] = words.match(/You stayed (\d+) (seconds|minutes)/)!;
+  const passed = (Date.now() - from) / 1000;
+  const stayed = Number(amount) * (unit === 'minutes' ? 60 : 1);
+  expect(Math.abs(stayed - passed), `stayed ${amount} ${unit}, ${passed} seconds passed`).toBeLessThan(unit === 'minutes' ? 35 : 8);
+
+  const email = page.getByRole('link', { name: 'Email me' });
+  await expect(email).toHaveAttribute('href', new RegExp(`^mailto:${SITE.email}\\?`));
+  const cv = (await page.getByRole('link', { name: 'CV', exact: true }).getAttribute('href'))!;
+  expect((await request.get(cv)).status(), 'CV').toBe(200);
+  await expect(page.getByRole('link', { name: 'GitHub' })).toHaveAttribute('href', LINKS.github);
+  expect(await contacts(page)).toHaveLength(3);
+  for (const [name, href] of [['About', '/about/'], ['Hiring', '/hiring/'], ['Notes', '/notes/']]) {
+    await expect(page.getByRole('link', { name })).toHaveAttribute('href', href);
+  }
+  await expect(page.getByRole('link', { name: 'Privacy' })).toBeVisible();
+
+  // The line-up still leads to the ending after another look around.
+  await page.getByRole('link', { name: 'About' }).click();
+  await page.goBack();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(`All ${total}. Nobody talked.`);
+  await page.getByRole('button', { name: 'One more thing' }).click();
+
+  await page.getByRole('button', { name: 'Start again' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Something is hiding in the dark.');
+  expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
+  expect(await contacts(page)).toEqual([]);
+  await page.getByRole('button', { name: 'Turn the light on' }).click();
+  await page.keyboard.press('Space');
+  await onPoster(page);
+  await opened(page, 1);
+});
+
+test('a new tab starts fresh, and this one keeps its progress over a reload', async ({ page, context }) => {
+  await openFirst(page);
+  const other = await context.newPage();
+  await other.goto('/');
+  await expect(other.getByRole('heading', { level: 1 })).toHaveText('Something is hiding in the dark.');
+  await page.reload();
+  await opened(page, 1);
+});
+
+test('a poster the browser kept whole while away comes back as the line-up', async ({ playwright, baseURL }) => {
+  // Playwright turns the browser's back-forward cache off, so this visit runs in a browser that has it on.
+  const browser = await playwright.chromium.launch({ channel: process.env.PW_CHANNEL ?? 'chrome', ignoreDefaultArgs: ['--disable-back-forward-cache'] });
+  const page = await browser.newPage({ baseURL });
+  await openFirst(page);
+  await page.evaluate(() => ((window as any).__kept = true));
+  await page.getByRole('link', { name: 'Case study' }).click();
+  await expect(page).toHaveURL(/\/work\/faultline\/$/);
+  // A page brought back whole fires no second load.
+  await page.goBack({ waitUntil: 'commit' });
+  const kept = await page.evaluate(() => (window as any).__kept ?? JSON.stringify((performance.getEntriesByType('navigation')[0] as any).notRestoredReasons));
+  expect(kept, 'the browser loaded the film anew; its reasons').toBe(true);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('The line-up.');
+  await opened(page, 1);
+  await browser.close();
+});
+
+test('the privacy page says what the tab keeps and names the typefaces', async ({ page }) => {
+  await openFirst(page);
+  const keys = await page.evaluate(() => Object.keys(sessionStorage));
+  await page.goto('/datenschutz/');
+  const section = page.getByRole('heading', { name: 'Fortschritt im Film' });
+  await expect(section).toBeVisible();
+  // The key the page names is the one the film writes.
+  expect(keys).toEqual(['film']);
+  await expect(page.locator('.legal')).toContainText('sessionStorage, Schlüssel „film“');
+  await expect(page.locator('.legal')).toContainText('IBM Plex, Shrikhand und Barlow Condensed');
 });

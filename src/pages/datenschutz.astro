@@ -1,6 +1,7 @@
 ---
 import Legal from '../layouts/Legal.astro';
 import { SITE, LEGAL, mailto } from '../config';
+import { FILM } from '../film/on';
 
 const hasAddress = Boolean(LEGAL.street && LEGAL.postcode);
 const updated = new Date(LEGAL.updated).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -58,7 +59,7 @@ const updated = new Date(LEGAL.updated).toLocaleDateString('de-DE', { day: 'nume
 
   <h2>4. Schriftarten</h2>
   <p>
-    Die Schriftarten (IBM Plex) werden direkt von dieser Website ausgeliefert. Es findet keine Verbindung
+    Die Schriftarten (IBM Plex{FILM && ', Shrikhand und Barlow Condensed'}) werden direkt von dieser Website ausgeliefert. Es findet keine Verbindung
     zu Google Fonts oder anderen Schriftanbietern statt.
   </p>
 
@@ -71,7 +72,22 @@ const updated = new Date(LEGAL.updated).toLocaleDateString('de-DE', { day: 'nume
     Browsereinstellungen löschen.
   </p>
 
-  <h2>6. Kontakt per E-Mail</h2>
+  {FILM && (
+    <>
+      <h2>6. Fortschritt im Film (Speicherung im Browser-Tab)</h2>
+      <p>
+        Die Startseite ist ein kurzer Film. Wenn Sie darin ein Projekt öffnen, speichert Ihr Browser, welche Projekte
+        Sie geöffnet haben und wann Ihr Besuch begonnen hat (sessionStorage, Schlüssel „film“). So sind Sie nach dem
+        Lesen einer Fallstudie wieder dort, wo Sie waren, und am Ende kann die Seite Ihnen zeigen, wie lange Sie
+        geblieben sind. Die Angaben bleiben auf Ihrem Gerät und werden nicht an mich übertragen. Ihr Browser löscht
+        sie, wenn Sie den Tab schließen; stellt er einen geschlossenen Tab wieder her, kann er auch diese Angaben
+        wiederherstellen. „Start again“ am Ende des Films löscht sie sofort. Die Speicherung ist für diese von Ihnen
+        genutzte Funktion erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG).
+      </p>
+    </>
+  )}
+
+  <h2>{FILM ? 7 : 6}. Kontakt per E-Mail</h2>
   <p>
     Wenn Sie mir eine E-Mail schreiben, verarbeite ich Ihre Angaben, um Ihre Anfrage zu beantworten
     (Art. 6 Abs. 1 lit. b DSGVO bei Anfragen zu einer möglichen Zusammenarbeit oder Anstellung, sonst
@@ -79,14 +95,14 @@ const updated = new Date(LEGAL.updated).toLocaleDateString('de-DE', { day: 'nume
     Aufbewahrungspflicht besteht. Für E-Mails nutze ich Gmail (Google Ireland Limited).
   </p>
 
-  <h2>7. Links zu anderen Websites</h2>
+  <h2>{FILM ? 8 : 7}. Links zu anderen Websites</h2>
   <p>
     Links zu GitHub, LinkedIn, Substack oder Projekt-Demos führen auf Websites anderer Anbieter. Dort gelten
     deren Datenschutzbestimmungen. Beim bloßen Besuch dieser Website werden keine Daten an diese Anbieter
     übertragen.
   </p>
 
-  <h2>8. Ihre Rechte</h2>
+  <h2>{FILM ? 9 : 8}. Ihre Rechte</h2>
   <p>Sie haben das Recht auf</p>
   <ul>
     <li>Auskunft über Ihre gespeicherten Daten (Art. 15 DSGVO),</li>
