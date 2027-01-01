@@ -69,13 +69,18 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
   const spot: [number, number] = [0, 0];
 
   /** When the last two changes of the whole picture happened, the older first. */
-  let changed: [number, number] = [-Infinity, -Infinity];
-  const noteChange = () => (changed = [changed[1], performance.now()]);
+  let changed = [{ at: -Infinity }, { at: -Infinity }];
+  const noteChange = () => {
+    const change = { at: performance.now() };
+    changed = [changed[1], change];
+    // It counts from the frame that shows it: sizing a poster's name can hold that frame back.
+    requestAnimationFrame(() => (change.at = performance.now()));
+  };
   /** A change asked for too soon is waiting its turn; the picture holds still until then. */
   let held = 0;
   const whenCalm = (change: () => void) => {
     if (held) return;
-    const wait = changed[0] + CALM_MS - performance.now();
+    const wait = changed[0].at + CALM_MS - performance.now();
     if (wait <= 0) return change();
     held = window.setTimeout(() => {
       held = 0;
@@ -327,7 +332,7 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
     pointer.sy += (pointer.y - pointer.sy) * speed;
     if (waiting) {
       // The later of two: the line-up's own stay, and calm after the change before the line-up.
-      if (now < Math.max(notBefore, changed[0] + CALM_MS)) return;
+      if (now < Math.max(notBefore, changed[0].at + CALM_MS)) return;
       waiting = false;
       land();
       say(0);
