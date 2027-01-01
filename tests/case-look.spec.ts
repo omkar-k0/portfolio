@@ -4,6 +4,9 @@ import { lowContrast } from './contrast';
 
 // The case study pages in the film look (spec #28, the case-pages ticket). Runs on the build made with FILM=on.
 
+// Most tests here load many pages, some of them 28, which passes Playwright's 30 s on a busy machine.
+test.describe.configure({ timeout: 90_000 });
+
 // Today's build, served beside the film build: the address of the other project in playwright.config.ts.
 const today = () => test.info().config.projects.find((p) => p.name === 'site')!.use.baseURL!;
 const PHONE = { width: 390, height: 844 };
