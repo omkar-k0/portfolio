@@ -2,11 +2,13 @@
 import Base from '../layouts/Base.astro';
 import { SUBSTACK } from '../config';
 import { getPosts } from '../lib/substack';
+// Keep the film import last: above the others they reorder the inlined styles of a normal build.
+import { FILM } from '../film/on';
 
 const posts = await getPosts();
 const fmt = (d: Date) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 ---
-<Base title="Notes · Omkar Khadilkar" description="A weekly build log, every Tuesday: the backstory of each project, what broke, and what the numbers say.">
+<Base title="Notes · Omkar Khadilkar" description="A weekly build log, every Tuesday: the backstory of each project, what broke, and what the numbers say." film={FILM} strip="notes">
   <section class="head wrap">
     <p class="label">Notes</p>
     <h1>A build log, every Tuesday.</h1>

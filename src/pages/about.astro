@@ -4,6 +4,8 @@ import { TOOLS, SUBSTACK } from '../config';
 import Base from '../layouts/Base.astro';
 import Elsewhere from '../components/Elsewhere.astro';
 import Photo from '../components/Photo.astro';
+// Keep the film import last: above the others they reorder the inlined styles of a normal build.
+import { FILM } from '../film/on';
 
 const agentSteps = [
   { title: 'Research first', desc: 'Agents read competitors, papers and prior art' },
@@ -27,7 +29,7 @@ const timeline = [
   { when: '2020 – 2024', what: 'B.Tech. Electronics & Telecommunication Engineering', where: 'Somaiya Vidyavihar University, Mumbai, India', note: 'CGPI 8.29, minor in Information Technology.' },
 ];
 ---
-<Base title="About · Omkar Khadilkar" description="Applied AI engineer and M.Sc. student in Essen. Background, how I work, and where to find me.">
+<Base title="About · Omkar Khadilkar" description="Applied AI engineer and M.Sc. student in Essen. Background, how I work, and where to find me." film={FILM} strip="about">
   <section class="head">
     <div class="wrap head-in">
       <Photo size={160} class="about-photo" />

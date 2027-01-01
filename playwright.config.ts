@@ -2,8 +2,8 @@ import { defineConfig, devices } from '@playwright/test';
 
 const desktop = { ...devices['Desktop Chrome'], channel: process.env.PW_CHANNEL ?? 'chrome', viewport: { width: 1440, height: 900 } };
 // Tests of the film build alone, and the tests both builds must pass.
-const FILM_ONLY = /(film|case-look)\.spec\.ts/;
-const BOTH = /(case-studies|covexa|trackpad|visuals)\.spec\.ts/;
+const FILM_ONLY = /(film|case-look|page-look)\.spec\.ts/;
+const BOTH = /(about-agents|case-studies|covexa|trackpad|visuals)\.spec\.ts/;
 
 // One seam: the production build, served locally, checked in a real browser.
 // Until the film launches there are two builds: today's site (`npm run build`) and the film (FILM=on).

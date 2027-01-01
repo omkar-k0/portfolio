@@ -190,7 +190,7 @@ test.describe('progress bar', () => {
 });
 
 // Photo slot: renders nothing until SITE.photo is set.
-test('no photo or empty frame while no photo is configured', { tag: '@old-home' }, async ({ page }) => {
+test('no photo or empty frame while no photo is configured', async ({ page }) => {
   for (const p of ['/', '/hiring/', '/about/']) {
     await page.goto(p);
     await expect(page.locator('[data-photo]'), p).toHaveCount(0);

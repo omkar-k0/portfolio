@@ -1,15 +1,18 @@
 ---
 import Base from './Base.astro';
-interface Props { title: string; description: string }
-const { title, description } = Astro.props;
+// Keep the film import last: above the others they reorder the inlined styles of a normal build.
+import { FILM } from '../film/on';
+// film: false keeps today's look in the film build.
+interface Props { title: string; description: string; film?: boolean }
+const { title, description, film = FILM } = Astro.props;
 ---
-<Base title={`${title} · Omkar Khadilkar`} description={description}>
-  <article class="legal wrap">
-    <header>
+<Base title={`${title} · Omkar Khadilkar`} description={description} film={film} strip="legal">
+  <article class:list={['legal', !film && 'wrap']}>
+    <header class:list={[film && ['head', 'wrap']]}>
       <p class="label">Rechtliches · Legal</p>
       <h1>{title}</h1>
     </header>
-    <div class="body"><slot /></div>
+    {film ? <div class="wrap"><div class="body"><slot /></div></div> : <div class="body"><slot /></div>}
   </article>
 </Base>
 
