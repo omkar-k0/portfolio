@@ -104,3 +104,16 @@ for (const width of [390, 320]) {
     await expect(page.locator('header.nav').getByRole('link', { name: 'CV' })).toBeVisible();
   });
 }
+
+// A bug fixed after review: the menu's links were inline, so their tap areas lay over each other.
+test('the phone menu gives every link its own 44 px row', async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  await page.goto(caseStudies[0].href);
+  await page.getByRole('button', { name: 'Menu' }).click();
+  const boxes = await page.locator('#menu a').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()));
+  expect(boxes).toHaveLength(6);
+  boxes.forEach((box, i) => {
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    if (i) expect(box.top).toBeGreaterThanOrEqual(boxes[i - 1].bottom);
+  });
+});

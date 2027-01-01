@@ -90,6 +90,8 @@ html[data-look='film'] .end .btn-outline:hover { background: #fff3d6; color: #17
 
 @media (max-width: 720px) {
   html[data-look='film'] .items { top: 64px; gap: 2px; padding: 10px var(--margin) 22px; align-items: stretch; }
+  /* Inline, a link's padding takes no room, and the tap areas of neighbouring rows overlap. */
+  html[data-look='film'] .items .item { display: block; }
   html[data-look='film'] .items .btn { margin-top: 8px; }
   /* The larger header words would widen tables that already fill a phone. */
   html[data-look='film'] .prose th { font-size: 11px; }
