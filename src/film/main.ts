@@ -1,22 +1,28 @@
-// Words, controls and the hand: runs the dark opening and the scene on the server-rendered page.
-// data-shot, data-frozen and data-time on the root say what is on screen; styles and browser tests read them.
-import { createRenderer, type Renderer, type Shot } from './renderer';
+// Words, controls and the hand: runs the dark opening, the scenes and the line-up on the server-rendered page.
+// data-shot, data-frozen, data-time and data-object on the root say what is on screen; styles and browser tests read them.
+import { createRenderer, type Renderer, type SceneObject, type Shot } from './renderer';
 import { Scene } from './sequence';
-import { plate } from './objects/plate';
+import { OBJECTS } from './objects';
+import { showLineup, type PanelScene } from './lineup';
+import { INKS } from './inks';
 
-const OBJECT = plate;
-const INKS = { ground: '#eab01f', shadow: '#17110b', paper: '#fff3d6' };
 // Seconds the torch has to rest on the object, and the light stays on, before the cuts start.
 const REST = 0.28;
 const FOUND_HOLD = 0.35;
 // The pointer counts as moving for this long after it last moved; a press turns into a hold after HOLD_AFTER.
 const MOVING_MS = 420;
 const HOLD_AFTER_MS = 160;
+// The line-up stays at least this long before a pick cuts away, so the screen changes at most twice a second.
+const LINEUP_MS = 500;
+const TAKE_MS = 300;
+// Objects are warmed one at a time, and only once the hand has rested this long.
+const WARM_REST_MS = 900;
+const WARM_GAP_MS = 60;
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const ease = (t: number) => 1 - (1 - t) ** 3;
 
-export function mount(root: HTMLElement) {
+export function mount(root: HTMLElement, scenes: PanelScene[]) {
   const $ = <T extends HTMLElement = HTMLElement>(q: string) => root.querySelector<T>(q)!;
   const sheet = $('.sheet');
   const stage = $('.stage');
@@ -25,15 +31,32 @@ export function mount(root: HTMLElement) {
   const opening = $('.opening');
   const poster = $('.poster');
   const title = poster.querySelector<HTMLElement>('h1')!;
-  const facts: string[] = JSON.parse(poster.dataset.facts!);
+  const study = poster.querySelector<HTMLAnchorElement>('a')!;
+  const hub = $('.hub');
+  const panels = $('.panels');
+  const fly = $('.fly');
+  const tally = $('.tally');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  const objectOf = (i: number): SceneObject | undefined => OBJECTS.get(scenes[i].object ?? '');
+  // The opening hides the first project's object.
+  const hidden = objectOf(0)!;
+
   // Without WebGL the same words and buttons work on flat ground.
-  let renderer: Renderer | null = createRenderer(canvas);
-  let view: 'dark' | 'scene' = 'dark';
-  let scene = new Scene(OBJECT.stop);
+  const renderer: Renderer | null = createRenderer(canvas);
+  let view: 'dark' | 'scene' | 'lineup' = 'dark';
+  let scene = new Scene(hidden.stop);
+  /** The project on screen, by its place in the line-up. */
+  let current = 0;
+  const seen = new Set<number>();
   /** True from the moment the scene is asked for until its shader can draw the first cut. */
   let waiting = false;
+  /** The first cut waits for this, so the line-up is not gone the moment it arrived. */
+  let notBefore = 0;
+  let lineupAt = 0;
+  let stirred = 0;
+  let warmedAt = 0;
+  const unwarmed = scenes.flatMap((_, i) => objectOf(i) ?? []).slice(1);
   let dirty = true;
   let keyboard = false;
   // The canvas is opaque, so it stays out of sight until it can draw and the ground shows.
@@ -48,7 +71,7 @@ export function mount(root: HTMLElement) {
   };
 
   const say = (i: number) => {
-    cap.textContent = facts[i];
+    cap.textContent = scenes[current].facts[i];
     cap.dataset.b = String(i);
     // Restart the punch-in animation.
     cap.style.animation = 'none';
@@ -73,11 +96,57 @@ export function mount(root: HTMLElement) {
     let size = parseFloat(getComputedStyle(title).fontSize);
     while (title.offsetWidth > poster.clientWidth && size > 32) title.style.fontSize = `${(size -= 2)}px`;
     title.style.width = title.style.maxWidth = '';
+    // A name over several lines also has to leave room for the words under it.
+    while (poster.offsetHeight > sheet.clientHeight * 0.8 && size > 32) title.style.fontSize = `${(size -= 2)}px`;
+  };
+
+  /** Takes away the line-up and the panel that grew over it. */
+  const land = () => {
+    fly.hidden = true;
+    fly.getAnimations().forEach((a) => a.cancel());
+    delete root.dataset.taking;
+    panels.hidden = true;
+    hub.hidden = true;
+  };
+
+  /** The picked panel grows over the whole screen, which covers the wait for its shader. */
+  const take = (panel: HTMLElement) => {
+    const still = scenes[current].still;
+    if (!still) return;
+    const all = sheet.getBoundingClientRect();
+    const from = panel.getBoundingClientRect();
+    fly.style.backgroundImage = `url("${still.lit}")`;
+    fly.hidden = false;
+    root.dataset.taking = 'true';
+    if (reduced) return;
+    fly.animate(
+      [
+        { clipPath: `inset(${from.top - all.top}px ${all.right - from.right}px ${all.bottom - from.bottom}px ${from.left - all.left}px)` },
+        { clipPath: 'inset(0px)' },
+      ],
+      { duration: TAKE_MS, easing: 'cubic-bezier(.7,0,.15,1)', fill: 'both' },
+    );
+  };
+
+  const count = () => {
+    tally.hidden = false;
+    tally.querySelector('.count')!.textContent = `${seen.size} of ${scenes.length} opened`;
+    tally.querySelectorAll('i').forEach((tick, i) => tick.classList.toggle('on', i < seen.size));
+  };
+
+  let fetched = false;
+  /** The line-up's pictures, asked for while the first poster is read, so its panels are not empty when it opens. */
+  const fetchStills = () => {
+    if (fetched) return;
+    fetched = true;
+    for (const { still } of scenes) if (still) new Image().src = still.lit;
   };
 
   const freeze = () => {
+    fetchStills();
     waiting = false;
     scene.skip();
+    land();
     cap.textContent = '';
     root.dataset.frozen = 'true';
     opening.hidden = true;
@@ -91,49 +160,103 @@ export function mount(root: HTMLElement) {
     if (keyboard) title.focus({ preventScroll: true });
   };
 
-  const open = () => {
+  const write = (selector: string, text = '') => {
+    const element = poster.querySelector<HTMLElement>(selector)!;
+    element.textContent = text;
+    element.hidden = !text;
+  };
+
+  /** Runs a project's scene; `panel` is the line-up panel it was picked from. */
+  const open = (index: number, panel?: HTMLElement) => {
     if (view === 'scene') return;
     view = 'scene';
-    scene = new Scene(OBJECT.stop);
-    if (!renderer) return freeze();
+    current = index;
+    seen.add(index);
+    const { name, headline, story, source, href, tone } = scenes[index];
+    const object = objectOf(index);
+    scene = new Scene(object?.stop ?? 0);
+    root.dataset.tone = tone;
+    title.textContent = name;
+    write('.line', headline);
+    write('.sub', story);
+    write('.src', story && source ? `Source: ${source}` : '');
+    study.href = href;
+    count();
+    notBefore = 0;
+    if (panel) {
+      // The canvas still holds the last object until this one is drawn.
+      canvas.hidden = true;
+      notBefore = lineupAt + LINEUP_MS;
+    }
+    if (!renderer || !object) return freeze();
     waiting = true;
+    if (panel) take(panel);
+  };
+
+  // The panels fill what the words under them leave.
+  const fitPanels = () => (panels.style.height = `${$('.pan').offsetTop}px`);
+
+  const lineup = () => {
+    view = 'lineup';
+    lineupAt = performance.now();
+    const left = scenes.length - seen.size;
+    showLineup(panels, scenes, seen);
+    panels.hidden = false;
+    poster.hidden = true;
+    hub.hidden = false;
+    hub.querySelector('h1')!.textContent = left === 1 ? 'One left.' : left ? 'The line-up.' : `All ${scenes.length}. Nobody talked.`;
+    hub.querySelector('.sub')!.textContent =
+      left === scenes.length - 1 ? `One down, ${left} to go. Pick the next one.`
+      : left > 1 ? `${left} to go. Pick the next one.`
+      : left ? 'You know what to do.'
+      : 'Pick one to see it again.';
+    $('#pick').hidden = !left;
+    count();
+    root.dataset.frozen = 'false';
+    delete root.dataset.object;
+    show('lineup');
+    fitPanels();
+    $('.sr').textContent = [...hub.querySelectorAll('h1, .sub')].map((e) => e.textContent).join(' ');
+    if (keyboard) (panels.querySelector<HTMLElement>('button:not(.seen)') ?? panels.querySelector('button'))!.focus({ preventScroll: true });
   };
 
   const drawDark = (r: Renderer) => {
-    const [angle, height, distance, focal] = OBJECT.wide;
-    r.draw(OBJECT, {
-      time: OBJECT.stop - 0.75,
+    const [angle, height, distance, focal] = hidden.wide;
+    r.draw(hidden, {
+      time: hidden.stop - 0.75,
       camera: [angle + 0.1, height, distance, focal],
       zoom: 0.82,
       offset: spot,
       torch: { darkness: 1 - hunt.lit, at: [pointer.sx * 2 - 1, 1 - pointer.sy * 2] },
-      inks: INKS,
+      inks: INKS[scenes[0].tone],
     });
-    root.dataset.time = (OBJECT.stop - 0.75).toFixed(3);
+    root.dataset.object = hidden.id;
+    root.dataset.time = (hidden.stop - 0.75).toFixed(3);
   };
 
-  const drawScene = (r: Renderer) => {
+  const drawScene = (r: Renderer, object: SceneObject) => {
     const width = sheet.clientWidth;
     const height = sheet.clientHeight;
     const offset: [number, number] = [(width / height) * 0.42, height < 520 ? 0.05 : 0.04];
-    let camera: Shot = OBJECT.wide;
+    let camera: Shot = object.wide;
     let zoom = 0.95;
     let off: [number, number] = [0, 0];
     if (scene.shot < 2) {
       // Each close cut drifts a little, the two in opposite directions.
-      const [angle, h, distance, focal] = OBJECT.close[scene.shot];
+      const [angle, h, distance, focal] = object.close[scene.shot];
       const u = scene.progress;
       const way = scene.shot ? 1 : -1;
       camera = [angle + way * 0.1 * u, h, distance * (1 - 0.07 * u), focal];
     } else {
-      const [angle, h, distance, focal] = OBJECT.wide;
+      const [angle, h, distance, focal] = object.wide;
       camera = [angle + (pointer.sx - 0.5) * 0.9 * scene.run, h + (0.5 - pointer.sy) * 0.9 * scene.run, distance, focal];
       // The third cut pulls back onto the poster's framing.
       const push = scene.shot === 2 ? 1 + 0.22 * (1 - ease(scene.progress)) : 1;
       zoom = clamp((width / height) * 0.53, 0.5, 0.9) * push;
       off = offset;
     }
-    r.draw(OBJECT, { time: scene.time, camera, zoom, offset: off, freeze: scene.freeze, inks: INKS });
+    r.draw(object, { time: scene.time, camera, zoom, offset: off, freeze: scene.freeze, inks: INKS[scenes[current].tone] });
+    root.dataset.object = object.id;
     root.dataset.time = scene.time.toFixed(3);
   };
 
@@ -156,7 +279,7 @@ export function mount(root: HTMLElement) {
     ) < Math.min(width, height) * 0.24;
     if (hunt.found) {
       hunt.lit = Math.min(1, hunt.lit + dt * 2.6);
-      if (hunt.lit >= 1 && (hunt.hold += dt) >= FOUND_HOLD) open();
+      if (hunt.lit >= 1 && (hunt.hold += dt) >= FOUND_HOLD) open(0);
     } else if (pointer.used && near) {
       hunt.rest += dt;
       if (hunt.rest > REST) {
@@ -171,12 +294,14 @@ export function mount(root: HTMLElement) {
     drawDark(r);
   };
 
-  const tickScene = (r: Renderer, dt: number, now: number) => {
+  const tickScene = (r: Renderer, object: SceneObject, dt: number, now: number) => {
     const speed = Math.min(1, dt * 7);
     pointer.sx += (pointer.x - pointer.sx) * speed;
     pointer.sy += (pointer.y - pointer.sy) * speed;
     if (waiting) {
+      if (now < notBefore) return;
       waiting = false;
+      land();
       say(0);
       show('cut1');
       whip();
@@ -196,7 +321,14 @@ export function mount(root: HTMLElement) {
       if (!dirty) return;
       dirty = false;
     }
-    drawScene(r);
+    drawScene(r, object);
+  };
+
+  const warmNext = (r: Renderer, now: number) => {
+    const resting = view === 'lineup' || (view === 'scene' && !waiting && !scene.cutting && scene.freeze === 1);
+    if (!resting || now - stirred < WARM_REST_MS || now - warmedAt < WARM_GAP_MS) return;
+    warmedAt = now;
+    if (unwarmed.length && r.warm(unwarmed[0])) unwarmed.shift();
   };
 
   let last = performance.now();
@@ -205,16 +337,22 @@ export function mount(root: HTMLElement) {
     const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
     last = now;
     if (!renderer) return;
-    const state = renderer.prepare(OBJECT);
+    warmNext(renderer, now);
+    if (view === 'lineup') return;
+    const object = view === 'dark' ? hidden : objectOf(current);
+    if (!object) return;
+    const state = renderer.prepare(object);
     if (state === 'failed') {
-      renderer = null;
-      if (view === 'scene') freeze();
+      // The words and buttons still work on the flat ground.
+      canvas.hidden = true;
+      if (view === 'scene' && (waiting || scene.cutting)) freeze();
       return;
     }
     if (state === 'compiling') return;
-    canvas.hidden = false;
     if (view === 'dark') tickDark(renderer, dt, now);
-    else tickScene(renderer, dt, now);
+    else tickScene(renderer, object, dt, now);
+    // Unhidden only once it holds this object, so not while a picked panel is still covering the wait.
+    if (!(view === 'scene' && waiting)) canvas.hidden = false;
   };
 
   const place = (e: PointerEvent) => {
@@ -250,11 +388,34 @@ export function mount(root: HTMLElement) {
     });
   }
 
-  $('#light').addEventListener('click', (e) => {
-    // A click made by the keyboard has no click count.
-    keyboard = e.detail === 0;
-    open();
+  // A click made by the keyboard has no click count.
+  const onPress = (element: HTMLElement, run: (e: MouseEvent) => void) =>
+    element.addEventListener('click', (e) => {
+      keyboard = e.detail === 0;
+      run(e);
+    });
+  onPress($('#light'), () => open(0));
+  onPress($('#back'), lineup);
+  onPress($('#pick'), () => {
+    const index = scenes.findIndex((_, i) => !seen.has(i));
+    open(index, panels.querySelector<HTMLElement>(`[data-index="${index}"]`)!);
   });
+  onPress(panels, (e) => {
+    const panel = (e.target as Element).closest('button');
+    if (panel) open(Number(panel.dataset.index), panel);
+  });
+
+  // A panel under the pointer or the focus starts compiling its object before it is picked.
+  for (const type of ['pointerover', 'focusin'] as const) {
+    panels.addEventListener(type, (e) => {
+      const panel = (e.target as Element).closest('button');
+      const object = panel && objectOf(Number(panel.dataset.index));
+      if (object) renderer?.prepare(object);
+    });
+  }
+  for (const type of ['pointermove', 'pointerdown', 'keydown'] as const) {
+    root.addEventListener(type, () => (stirred = performance.now()), { passive: true });
+  }
 
   addEventListener('keydown', (e) => {
     keyboard = true;
@@ -266,6 +427,7 @@ export function mount(root: HTMLElement) {
   addEventListener('resize', () => {
     dirty = true;
     if (!poster.hidden) fitTitle();
+    if (view === 'lineup') fitPanels();
   });
 
   // The object hides somewhere in the right half, clear of the words.

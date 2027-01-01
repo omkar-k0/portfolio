@@ -1,6 +1,9 @@
 import { test, expect, type Page } from '@playwright/test';
+import { caseStudies } from '../src/data/projects';
+import { filmScenes } from '../src/data/film';
 
-// The film's first slice (spec #28, ticket #29). Runs on the build made with FILM=on.
+// The film's dark opening (spec #28, ticket #29) and its line-up and scenes (ticket #30).
+// Runs on the build made with FILM=on.
 
 const root = (page: Page) => page.locator('.film');
 const onPoster = (page: Page) => expect(root(page)).toHaveAttribute('data-shot', 'poster', { timeout: 30_000 });
@@ -238,9 +241,11 @@ test('no contact link on the opening or the poster', async ({ page }) => {
   await page.goto('/');
   const links = () => page.$$eval('a[href]', (as) => as.map((a) => a.getAttribute('href')));
   // The whole page, hidden parts included: the poster's link and the privacy page, nothing that reaches Omkar.
-  expect(await links()).toEqual(['/work/faultline/', '/datenschutz/']);
+  expect(await links()).toEqual(['/datenschutz/']);
   await page.getByRole('button', { name: 'Turn the light on' }).click();
   await onPoster(page);
+  expect(await links()).toEqual(['/work/faultline/', '/datenschutz/']);
+  await page.getByRole('button', { name: 'Back to the line-up' }).click();
   expect(await links()).toEqual(['/work/faultline/', '/datenschutz/']);
 });
 
@@ -264,5 +269,104 @@ test('without WebGL the button still reaches the poster', async ({ page }) => {
   });
   await page.goto('/');
   await page.getByRole('button', { name: 'Turn the light on' }).click();
+  await onPoster(page);
+  await page.getByRole('button', { name: 'Back to the line-up' }).click();
+  await page.getByRole('button', { name: 'Pick one for me' }).click();
+  await onPoster(page);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Werkbank');
+  await page.getByRole('button', { name: 'Back to the line-up' }).click();
+  await panel(page, 'faultline').click();
   await expectPosterThenCaseStudy(page);
+});
+
+const panel = (page: Page, slug: string) => page.locator(`.panels button[data-slug="${slug}"]`);
+const slugOf = (href: string) => href.split('/')[2];
+
+/** The numbers each scene's captions must show, typed as read from the Source named beside them. */
+const NUMBERS: Record<string, string[]> = {
+  faultline: ['48', '35', '3'], // faultline eval/results/heldout/triage.md: 35 of 48 exact, 3 wrong
+  werkbank: ['60', '24', '23'], // werkbank reports/eval.md: n = 60, 40.0% routed alone (24), 95.8% of those right (23)
+  'guidance-reconciliation-engine': ['188', '184'], // data/processed/eval.json: 188 labelled, accuracy 0.979
+  fuelcycle: ['586', '584', '2'], // results/dq_eval.json: 586 injected, 584 caught
+  'wireless-trackpad': ['24'], // repository README: touch to cursor p50 24 ms
+  'finbert-fusion': ['6,791', '790', '11.6'], // term paper (not public), as on its Case study
+  sustainability: ['1,562', '120', '1,442'], // repository README: 120 of 1,562 quantified
+  dax: ['32', '1.3'], // FOM paper and transcript (not public), as on its Case study
+  esg: ['10', '3'], // public/sources/esg-regression.json: ten companies, three models
+  'profile-hud': ['168'], // python -m pytest, as on its Case study
+  portfolio: [String(caseStudies.length)], // the Case study list itself
+};
+
+test('every project opens from the line-up with its name, facts and a Case study that answers', async ({ page }) => {
+  test.setTimeout(240_000);
+  await watch(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Turn the light on' }).click();
+  await onPoster(page);
+
+  for (const study of caseStudies) {
+    const slug = slugOf(study.href);
+    const scene = filmScenes.find((s) => s.slug === slug)!;
+    await page.getByRole('button', { name: 'Back to the line-up' }).click();
+    await expect(page.locator('.panels button')).toHaveCount(caseStudies.length);
+    expect.soft(scene.object, `${study.name}: no drawn object`).toBeTruthy();
+    if (!scene.object) {
+      await panel(page, slug).click();
+      await onPoster(page);
+      continue;
+    }
+    await expect
+      .poll(() => panel(page, slug).locator('img').evaluate((i: HTMLImageElement) => i.naturalWidth), { message: `${study.name}: no panel picture` })
+      .toBeGreaterThan(0);
+    const before = (await log(page)).captions.length;
+    await panel(page, slug).click();
+    await onPoster(page);
+
+    const captions = (await log(page)).captions.slice(before);
+    expect(captions, `${study.name}: facts`).toEqual(scene.facts);
+    expect(captions, `${study.name}: three facts`).toHaveLength(3);
+    expect(captions.join(' ').match(/\d[\d,.]*\d|\d/g) ?? [], `${study.name}: numbers against the Source`).toEqual(NUMBERS[slug] ?? []);
+    await expect(root(page), `${study.name}: object not drawn`).toHaveAttribute('data-object', scene.object);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(scene.name);
+    await expect(page.getByRole('link', { name: 'Case study' })).toHaveAttribute('href', study.href);
+    // The browser's own fetch: a second client reusing a connection the server just closed gets a reset.
+    expect(await page.evaluate(async (href) => (await fetch(href)).status, study.href), `${study.name}: Case study address`).toBe(200);
+  }
+
+  // A pick straight off the line-up still leaves the picture changing at most twice a second.
+  const { shots } = await log(page);
+  shots.forEach(([shot, at], i) => {
+    if (shot === 'lineup' && shots[i + 2]) expect(shots[i + 2][1] - at, `line-up to ${shots[i + 2][0]}`).toBeGreaterThanOrEqual(1000);
+  });
+});
+
+test('opened panels turn to colour and show the name, and Pick one for me opens the next', async ({ page }) => {
+  const total = caseStudies.length;
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Turn the light on' }).click();
+  await page.keyboard.press('Space');
+  await onPoster(page);
+  await expect(page.getByText(`1 of ${total} opened`)).toBeVisible();
+
+  await page.getByRole('button', { name: 'Back to the line-up' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('The line-up.');
+  await expect(page.getByText(`One down, ${total - 1} to go. Pick the next one.`, { exact: true })).toBeVisible();
+  await expect(panel(page, 'faultline')).toHaveText('faultline');
+  await expect(panel(page, 'faultline')).toHaveAccessibleName('faultline, opened');
+  await expect(panel(page, 'werkbank')).toHaveText('');
+  await expect(panel(page, 'werkbank')).toHaveAccessibleName(`Project 2 of ${total}, not opened yet`);
+  const look = (slug: string) => panel(page, slug).locator('img').evaluate((i) => getComputedStyle(i).filter);
+  expect(await look('faultline')).toBe('none');
+  expect(await look('werkbank')).not.toBe('none');
+
+  // Out of order: the third panel, then the site's pick goes back to the second.
+  await panel(page, 'guidance-reconciliation-engine').click();
+  await page.keyboard.press('Space');
+  await onPoster(page);
+  await page.getByRole('button', { name: 'Back to the line-up' }).click();
+  await page.getByRole('button', { name: 'Pick one for me' }).click();
+  await page.keyboard.press('Space');
+  await onPoster(page);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Werkbank');
+  await expect(page.getByText(`3 of ${total} opened`)).toBeVisible();
 });

@@ -40,6 +40,8 @@ export interface Renderer {
   /** Starts compiling on first call. Never blocks where the browser can compile in parallel. */
   prepare(object: SceneObject): Readiness;
   draw(object: SceneObject, view: View): void;
+  /** Gets the object's first draw, which some drivers stall on, out of the way unseen. False while it compiles. */
+  warm(object: SceneObject): boolean;
 }
 
 const VERTEX = '#version 300 es\nin vec2 p;void main(){gl_Position=vec4(p,0,1);}';
@@ -52,6 +54,7 @@ float bx(vec3 p,vec3 b,float r){vec3 q=abs(p)-b+r;return length(max(q,0.))+min(m
 float cy(vec3 p,float r,float h,float e){vec2 d=vec2(length(p.xz)-r,abs(p.y)-h)+e;return min(max(d.x,d.y),0.)+length(max(d,0.))-e;}
 float cp(vec3 p,vec3 a,vec3 b,float r){vec3 q=p-a,e=b-a;return length(q-e*clamp(dot(q,e)/dot(e,e),0.,1.))-r;}
 float to(vec3 p,float R,float r){return length(vec2(length(p.xz)-R,p.y))-r;}
+float el(vec3 p,vec3 r){float k=length(p/r);return k*(k-1.)/length(p/(r*r));}
 vec2 mi(vec2 a,vec2 b){return a.x<b.x?a:b;}
 ${object}
 float hs(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
@@ -141,10 +144,40 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer | null {
     return (entry.state = 'ready');
   };
 
+  const warmed = new Set<string>();
+  // A 2 by 2 target off screen, so a warming draw costs next to nothing and never shows.
+  let unseen: WebGLFramebuffer | null = null;
+  const warm = (object: SceneObject) => {
+    if (warmed.has(object.id)) return true;
+    const state = prepare(object);
+    if (state === 'compiling') return false;
+    warmed.add(object.id);
+    if (state === 'failed') return true;
+    const { program, at } = compile(object);
+    if (!unseen) {
+      unseen = gl.createFramebuffer();
+      const texture = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, 2, 2);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, unseen);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, unseen);
+    gl.viewport(0, 0, 2, 2);
+    gl.useProgram(program);
+    gl.uniform2f(at.R!, 2, 2);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.flush();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return true;
+  };
+
   return {
     prepare,
+    warm,
     draw(object, view) {
       if (prepare(object) !== 'ready') return;
+      warmed.add(object.id);
       const { program, at } = compile(object);
       const freeze = view.freeze ?? 0;
       const ratio = Math.min(devicePixelRatio || 1, MAX_PIXEL_RATIO) * (freeze === 1 ? 1 : QUALITY);
