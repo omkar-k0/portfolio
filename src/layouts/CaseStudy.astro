@@ -1,10 +1,11 @@
 ---
 import Base from './Base.astro';
-import PosterStrip from '../film/PosterStrip.astro';
-import { FILM } from '../film/on';
 import EvidenceTag from '../components/EvidenceTag.astro';
 import { caseStudyChain, type Metric } from '../data/projects';
 import { CV, mailto } from '../config';
+// Keep the film imports last: above the others they reorder the inlined styles of a normal build.
+import PosterStrip from '../film/PosterStrip.astro';
+import { FILM } from '../film/on';
 
 interface Props {
   title: string;
