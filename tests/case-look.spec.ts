@@ -105,7 +105,6 @@ for (const width of [390, 320]) {
   });
 }
 
-// A bug fixed after review: the menu's links were inline, so their tap areas lay over each other.
 test('the phone menu gives every link its own 44 px row', async ({ page }) => {
   await page.setViewportSize(PHONE);
   await page.goto(caseStudies[0].href);
