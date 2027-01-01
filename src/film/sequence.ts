@@ -1,10 +1,12 @@
-// The timing of one scene: three cuts, then a poster whose film runs only while a hand moves.
+// The timing of one scene: three cuts, then a poster whose film runs while a hand moves or holds.
 // No page or canvas here.
 
 /** Seconds per cut. Any two together last over a second, so the picture changes at most twice a second. */
 export const CUT_SECONDS = [0.56, 0.56, 0.72] as const;
 
 const FILM_BEFORE_FREEZE = 1.35;
+// Seconds the poster or its running film stays before they may trade places, so the screen changes at most twice a second.
+const STATE_SECONDS = 0.5;
 
 export interface Hand { moving: boolean; holding: boolean }
 
@@ -19,6 +21,9 @@ export class Scene {
   freeze = 0;
   /** Eases from 0 to 1 while the film runs, so the camera starts to follow the hand gently. */
   run = 0;
+  private live = false;
+  /** Seconds until the poster and the film may trade places. */
+  private held = 0;
 
   constructor(private readonly stop: number) {
     this.time = Math.max(0.02, stop - FILM_BEFORE_FREEZE);
@@ -38,16 +43,23 @@ export class Scene {
       this.at = 0;
       this.shot += 1;
       if (!this.cutting) this.skip();
+      // This frame already draws the new shot.
+      else if (this.shot === 2) this.ramp();
       return true;
     }
     // The film speed changes inside every cut: fast then slow, and the last one ramps into the freeze.
     if (this.shot === 2) {
-      const left = length - this.at;
-      this.time = this.stop - left * (0.5 + left * 1.1);
+      this.ramp();
     } else {
       this.time += dt * (u < 0.35 ? 2.4 : 0.35);
     }
     return false;
+  }
+
+  /** The third cut's clock, set by how much of the cut is left so that it ends on the stop. */
+  private ramp() {
+    const left = CUT_SECONDS[2] - this.at;
+    this.time = this.stop - left * (0.5 + left * 1.1);
   }
 
   skip() {
@@ -55,11 +67,19 @@ export class Scene {
     this.freeze = 1;
     this.run = 0;
     this.time = this.stop;
+    this.live = false;
+    // A skipped cut may have only just appeared, so the poster arrives for two turns.
+    this.held = 2 * STATE_SECONDS;
   }
 
   /** Advances the poster; true when the picture changed. */
   poster(dt: number, { moving, holding }: Hand): boolean {
-    const live = holding || moving;
+    this.held -= dt;
+    if ((holding || moving) !== this.live && this.held <= 0) {
+      this.live = !this.live;
+      this.held = STATE_SECONDS;
+    }
+    const { live } = this;
     const before = this.freeze;
     this.freeze = live ? Math.max(0, this.freeze - dt * 9) : Math.min(1, this.freeze + dt * 9);
     if (live) {

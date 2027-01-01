@@ -21,22 +21,43 @@ const stepTo = (page: Page, attribute: string, value: RegExp) =>
     return (await root(page).getAttribute(attribute)) ?? '';
   }, { timeout: 30_000, intervals: [1] }).toMatch(value);
 
-/** Notes every change of shot and every caption, with the moment it appeared. */
+interface FilmLog {
+  /** Each new shot, with the moment it appeared. */
+  shots: [string, number][];
+  /** Each change of the whole picture: a new shot, or the poster and its running film trading places. */
+  changes: [string, number][];
+  captions: string[];
+  /** What was on screen as each shot began: the object's own clock, and whether the opening headline showed. */
+  began: Record<string, { time: number; headline: string }>;
+}
+
+/** Notes every change of the picture and every caption, with the moment it appeared. */
 async function watch(page: Page) {
   await page.addInitScript(() => {
-    const log = { shots: [] as [string, number][], captions: [] as string[] };
+    const log: FilmLog = { shots: [], changes: [], captions: [], began: {} };
     (window as any).__film = log;
     addEventListener('DOMContentLoaded', () => {
       const film = document.querySelector<HTMLElement>('.film')!;
       const cap = film.querySelector('.cap')!;
-      new MutationObserver(() => log.shots.push([film.dataset.shot!, performance.now()]))
-        .observe(film, { attributeFilter: ['data-shot'], attributeOldValue: true });
+      const headline = film.querySelector('.opening h1')!;
+      let shot = film.dataset.shot;
+      let picture = shot;
+      new MutationObserver(() => {
+        const now = performance.now();
+        const next = film.dataset.shot!;
+        const state = next === 'poster' && film.dataset.frozen === 'false' ? 'running' : next;
+        if (state !== picture) log.changes.push([(picture = state), now]);
+        if (next === shot) return;
+        shot = next;
+        log.shots.push([next, now]);
+        log.began[next] = { time: Number(film.dataset.time), headline: getComputedStyle(headline).visibility };
+      }).observe(film, { attributeFilter: ['data-shot', 'data-frozen'] });
       new MutationObserver(() => cap.textContent && log.captions.push(cap.textContent))
         .observe(cap, { childList: true });
     });
   });
 }
-const log = (page: Page) => page.evaluate(() => (window as any).__film as { shots: [string, number][]; captions: string[] });
+const log = (page: Page) => page.evaluate(() => (window as any).__film as FilmLog);
 
 /** Rests the pointer on one place after another, as someone searching the table would. */
 async function search(page: Page) {
@@ -65,8 +86,19 @@ function expectCalm(shots: [string, number][]) {
 async function expectPosterThenCaseStudy(page: Page) {
   await onPoster(page);
   await expect(page.getByRole('heading', { level: 1, name: 'faultline' })).toBeVisible();
-  // The approved poster sets the name on a slab, all of it.
-  expect(await page.locator('.poster h1').evaluate((h) => h.scrollWidth - h.clientWidth), 'name wider than its slab').toBeLessThanOrEqual(1);
+  // The approved poster sets the name on a slab, with the slab's margin on both sides.
+  const spill = await page.locator('.poster h1').evaluate((h: HTMLElement) => {
+    // Measured flat: the slab is tilted and slams in.
+    h.style.animation = 'none';
+    h.style.transform = 'none';
+    const words = document.createRange();
+    words.selectNodeContents(h);
+    const text = words.getBoundingClientRect();
+    const slab = h.getBoundingClientRect();
+    const { paddingLeft, paddingRight } = getComputedStyle(h);
+    return Math.max(slab.left + parseFloat(paddingLeft) - text.left, text.right - slab.right + parseFloat(paddingRight));
+  });
+  expect(spill, 'name runs into the margin of its slab').toBeLessThanOrEqual(1);
   await expect(page.getByText('I broke this data on purpose.', { exact: true })).toBeVisible();
   await expect(page.getByText('Source: eval/results/heldout/triage.md')).toBeVisible();
   await page.getByRole('link', { name: 'Case study' }).click();
@@ -80,8 +112,11 @@ test('the pointer finds the plate, three cuts run and the poster leads to the Ca
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Something is hiding in the dark.');
   await search(page);
   await onPoster(page);
-  const { shots, captions } = await log(page);
+  const { shots, captions, began } = await log(page);
   expect(shots.map(([s]) => s)).toEqual(['found', 'cut1', 'cut2', 'cut3', 'poster']);
+  expect(began.found.headline, '"Found it." is read on its own').toBe('hidden');
+  // The plate's loop breaks it one second in, and the third cut starts with it whole.
+  expect(began.cut3.time).toBeLessThan(1);
   expect(captions).toEqual(['Found it.', '48 breakdowns.', '35 named.', '3 wrong.']);
   expectCalm(shots);
   await expectPosterThenCaseStudy(page);
@@ -134,8 +169,8 @@ test('moving runs the film, holding rewinds it and resting freezes it', async ({
   await expect(root(page)).toHaveAttribute('data-frozen', 'true');
   const frozen = await time();
 
-  for (let i = 0; i < 12; i++) {
-    await page.mouse.move(800 + i * 30, 300);
+  for (let i = 0; i < 24; i++) {
+    await page.mouse.move(800 + i * 15, 300);
     await page.clock.runFor(60);
   }
   await expect(root(page)).toHaveAttribute('data-frozen', 'false');
@@ -149,6 +184,54 @@ test('moving runs the film, holding rewinds it and resting freezes it', async ({
   await page.clock.runFor(1000);
 
   await expect(root(page)).toHaveAttribute('data-frozen', 'true');
+});
+
+test('the poster and its running film trade places at most twice a second', async ({ page }) => {
+  await watch(page);
+  await holdClock(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Turn the light on' }).click();
+  let x = 800;
+  const move = () => page.mouse.move((x = x === 800 ? 900 : 800), 300);
+  // A hand that keeps moving while the cuts end and after.
+  await expect.poll(async () => {
+    await move();
+    await page.clock.runFor(40);
+    return root(page).getAttribute('data-shot');
+  }, { timeout: 30_000, intervals: [1] }).toBe('poster');
+  for (let i = 0; i < 40; i++) {
+    await move();
+    await page.clock.runFor(40);
+  }
+  // Then one that keeps stopping and starting.
+  for (let i = 0; i < 6; i++) {
+    await page.clock.runFor(500);
+    await move();
+  }
+  await page.clock.runFor(2000);
+  const { changes } = await log(page);
+  expect(changes.filter(([c]) => c === 'running').length, 'the film ran').toBeGreaterThan(1);
+  expectCalm(changes);
+});
+
+test('a key pressed before the picture is ready shows the poster on its flat ground', async ({ page }) => {
+  // A driver that never finishes compiling holds the film in the moment before its first picture.
+  await page.addInitScript(() => {
+    const gl = WebGL2RenderingContext.prototype;
+    const { getExtension, getProgramParameter } = gl;
+    gl.getExtension = function (this: WebGL2RenderingContext, name: string) {
+      return name === 'KHR_parallel_shader_compile' ? { COMPLETION_STATUS_KHR: 0x91b1 } : getExtension.call(this, name);
+    } as typeof getExtension;
+    gl.getProgramParameter = function (this: WebGL2RenderingContext, program: WebGLProgram, what: number) {
+      return what === 0x91b1 ? false : getProgramParameter.call(this, program, what);
+    };
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Turn the light on' }).click();
+  await page.keyboard.press('Space');
+  await onPoster(page);
+  // An undrawn canvas is opaque black and would hide the ground under the poster's dark words.
+  await expect(page.locator('canvas')).toBeHidden();
 });
 
 test('no contact link on the opening or the poster', async ({ page }) => {

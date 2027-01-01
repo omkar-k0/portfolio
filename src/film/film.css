@@ -70,6 +70,7 @@ h1:focus-visible { outline: 0; box-shadow: none; }
 @keyframes slide { from { opacity: 0; transform: translateX(-70px); } }
 
 /* captions over the cuts */
+.film[data-shot='found'] .opening { visibility: hidden; }
 .cap {
   position: absolute; margin: 0; left: clamp(20px, 4cqw, 64px); right: 20px; bottom: 13cqh; pointer-events: none;
   font: 400 clamp(46px, 9cqw, 150px)/.94 var(--disp); letter-spacing: -.015em; color: var(--cream);

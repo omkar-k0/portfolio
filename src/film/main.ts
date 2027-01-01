@@ -36,6 +36,8 @@ export function mount(root: HTMLElement) {
   let waiting = false;
   let dirty = true;
   let keyboard = false;
+  // The canvas is opaque, so it stays out of sight until it can draw and the ground shows.
+  canvas.hidden = true;
   const pointer = { x: 0.5, y: 0.5, sx: 0.5, sy: 0.5, used: false, moved: -Infinity, holding: false };
   const hunt = { rest: 0, lit: 0, hold: 0, found: false };
   const spot: [number, number] = [0, 0];
@@ -63,10 +65,14 @@ export function mount(root: HTMLElement) {
   );
 
   // A long word does not wrap, so the name shrinks until its slab holds all of it.
+  // Compared at its min-content width, since text that spills into the slab's padding does not widen scrollWidth.
   const fitTitle = () => {
     title.style.fontSize = '';
+    title.style.width = 'min-content';
+    title.style.maxWidth = 'none';
     let size = parseFloat(getComputedStyle(title).fontSize);
-    while (title.scrollWidth > title.clientWidth + 1 && size > 32) title.style.fontSize = `${(size -= 2)}px`;
+    while (title.offsetWidth > poster.clientWidth && size > 32) title.style.fontSize = `${(size -= 2)}px`;
+    title.style.width = title.style.maxWidth = '';
   };
 
   const freeze = () => {
@@ -202,11 +208,11 @@ export function mount(root: HTMLElement) {
     const state = renderer.prepare(OBJECT);
     if (state === 'failed') {
       renderer = null;
-      canvas.hidden = true;
       if (view === 'scene') freeze();
       return;
     }
     if (state === 'compiling') return;
+    canvas.hidden = false;
     if (view === 'dark') tickDark(renderer, dt, now);
     else tickScene(renderer, dt, now);
   };
