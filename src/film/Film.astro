@@ -6,6 +6,7 @@ import './film.css';
 import Analytics from '@vercel/analytics/astro';
 import { SITE, LINKS, CV, mailto } from '../config';
 import { filmScenes } from '../data/film';
+import { caseStudies } from '../data/projects';
 
 // Stills exist only for drawn objects; a project without one gets a bare panel.
 const stills = import.meta.glob<string>('./stills/*.webp', { eager: true, query: '?url', import: 'default' });
@@ -24,6 +25,8 @@ const canonical = new URL('/', Astro.site);
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- Marks that scripts run, before anything is painted: the film shows with them, the plain list without. -->
+    <script is:inline>document.documentElement.classList.add('js');</script>
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
@@ -40,6 +43,13 @@ const canonical = new URL('/', Astro.site);
     <link rel="alternate" type="application/rss+xml" title="Case studies and notes" href="/rss.xml" />
   </head>
   <body>
+    <!-- Without scripts this is the home page. It is in the HTML either way, so search engines read its links. -->
+    <main class="plain">
+      <h1>{SITE.name}</h1>
+      <p>{SITE.pitch}</p>
+      <ul>{caseStudies.map((c) => <li><a href={c.href}>{c.name}</a></li>)}</ul>
+      <p><a href="/datenschutz/">Privacy</a></p>
+    </main>
     <main class="film" data-shot="dark" data-frozen="false">
       <div class="sheet">
         <div class="stage"><canvas aria-hidden="true"></canvas><img class="picture" alt="" hidden /></div>

@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 import { caseStudies } from '../src/data/projects';
 import { filmScenes } from '../src/data/film';
 import { LINKS, SITE } from '../src/config';
@@ -219,9 +219,9 @@ test('the poster and its running film trade places at most twice a second', asyn
   expectCalm(changes);
 });
 
-test('a key pressed before the picture is ready shows the poster on its flat ground', async ({ page }) => {
-  // A driver that never finishes compiling holds the film in the moment before its first picture.
-  await page.addInitScript(() => {
+/** A driver that never finishes compiling holds the film in the moment before its first picture. */
+const neverCompiles = (page: Page) =>
+  page.addInitScript(() => {
     const gl = WebGL2RenderingContext.prototype;
     const { getExtension, getProgramParameter } = gl;
     gl.getExtension = function (this: WebGL2RenderingContext, name: string) {
@@ -231,6 +231,9 @@ test('a key pressed before the picture is ready shows the poster on its flat gro
       return what === 0x91b1 ? false : getProgramParameter.call(this, program, what);
     };
   });
+
+test('a key pressed before the picture is ready shows the poster on its flat ground', async ({ page }) => {
+  await neverCompiles(page);
   await page.goto('/');
   await page.getByRole('button', { name: 'Turn the light on' }).click();
   await page.keyboard.press('Space');
@@ -241,8 +244,11 @@ test('a key pressed before the picture is ready shows the poster on its flat gro
 
 test('no contact link on the opening or the poster', async ({ page }) => {
   await page.goto('/');
-  const links = () => page.$$eval('a[href]', (as) => as.map((a) => a.getAttribute('href')));
-  // The whole page, hidden parts included: the poster's link and the privacy page, nothing that reaches Omkar.
+  const links = () => page.$$eval('.film a[href]', (as) => as.map((a) => a.getAttribute('href')));
+  // The list for visitors without scripts is out of sight, and holds no way to reach Omkar either.
+  await expect(page.locator('.plain')).toBeHidden();
+  expect(await contacts(page)).toEqual([]);
+  // The whole film, hidden parts included: the poster's link and the privacy page, nothing that reaches Omkar.
   expect(await links()).toEqual(['/datenschutz/']);
   await page.getByRole('button', { name: 'Turn the light on' }).click();
   await onPoster(page);
@@ -292,7 +298,7 @@ const NOT_PUBLIC = ['covexa', 'finbert-fusion', 'dax'];
 const contacts = (page: Page) =>
   page.$$eval('a[href]', (as) => as.map((a) => a.getAttribute('href')!).filter((h) => /^(mailto:|tel:)|\.pdf$|github\.com|linkedin|substack/.test(h)));
 
-const opened = (page: Page, count: number) => expect(page.getByText(`${count} of ${caseStudies.length} opened`)).toBeVisible();
+const opened = (page: Page, count: number) => expect(page.getByText(`${count} of ${caseStudies.length} opened`, { exact: true })).toBeVisible();
 
 /** Opens the next unopened project from the line-up, skipping its cuts. */
 async function openNext(page: Page) {
@@ -391,7 +397,7 @@ test('opened panels turn to colour and show the name, and Pick one for me opens 
   await page.getByRole('button', { name: 'Turn the light on' }).click();
   await page.keyboard.press('Space');
   await onPoster(page);
-  await expect(page.getByText(`1 of ${total} opened`)).toBeVisible();
+  await expect(page.getByText(`1 of ${total} opened`, { exact: true })).toBeVisible();
 
   // The hand runs the film, rests, and goes for the button as soon as the poster is back.
   let x = 900;
@@ -422,7 +428,7 @@ test('opened panels turn to colour and show the name, and Pick one for me opens 
   await page.keyboard.press('Space');
   await onPoster(page);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Werkbank');
-  await expect(page.getByText(`3 of ${total} opened`)).toBeVisible();
+  await expect(page.getByText(`3 of ${total} opened`, { exact: true })).toBeVisible();
   // The skips above came right after their picks.
   expectCalm((await log(page)).changes);
 });
@@ -660,4 +666,227 @@ test('leaving for another page fades the sound out, and the next visit starts wi
   await page.goBack();
   await expect(soundButton(page)).toHaveText('Sound is off');
   expect(await page.evaluate(() => [localStorage.length, Object.keys(sessionStorage)])).toEqual([0, ['film']]);
+});
+
+// Keyboard, screen reader, less motion and no scripts.
+
+/** The picture is drawn at the screen's size, not stretched from a canvas that was still hidden when sized. */
+const drawnFull = (page: Page) => expect.poll(() => page.locator('canvas').evaluate((c: HTMLCanvasElement) => c.width)).toBeGreaterThan(1000);
+
+const press = async (page: Page, key: string, times: number) => {
+  for (let i = 0; i < times; i++) await page.keyboard.press(key);
+};
+
+/** True when the focused control shows it: an outline, or the bar under a line-up panel. */
+const focusShows = (page: Page) =>
+  page.evaluate(() => {
+    const at = document.activeElement!;
+    return at.matches('.panels button') ? getComputedStyle(at, '::after').content !== 'none' : getComputedStyle(at).outlineStyle !== 'none';
+  });
+
+/** Presses Tab until the control has the focus, and checks the focus shows. */
+async function tabTo(page: Page, control: Locator) {
+  for (let i = 0; i < 40; i++) {
+    await page.keyboard.press('Tab');
+    if (await control.evaluate((el) => el === document.activeElement)) {
+      expect(await focusShows(page), 'focus does not show').toBe(true);
+      return;
+    }
+  }
+  throw new Error(`Tab never reached ${control}`);
+}
+
+async function tabReachesAll(page: Page) {
+  const controls = await page.locator('.film :is(a[href], button):visible').all();
+  expect(controls.length).toBeGreaterThan(0);
+  for (const control of controls) await tabTo(page, control);
+}
+
+test('a full visit with keys alone: Tab, arrows, Enter and Escape, with the focus in sight and each scene read out', async ({ page }) => {
+  test.setTimeout(240_000);
+  const total = caseStudies.length;
+  const perRow = Math.ceil(total / 2);
+  const panels = page.locator('.panels button');
+  const heading = page.getByRole('heading', { level: 1 });
+  const said = page.locator('.sr');
+  const readOut = async (index: number) => {
+    const { name, headline, story } = filmScenes[index];
+    for (const words of [name, headline!, story!, `${index + 1} of ${total} opened`]) await expect(said).toContainText(words);
+  };
+  const onLineup = () => expect(root(page)).toHaveAttribute('data-shot', 'lineup');
+
+  await watch(page);
+  await page.goto('/');
+  await tabReachesAll(page);
+  // The torch into a corner, then across to where the plate lies.
+  await press(page, 'ArrowLeft', 25);
+  await press(page, 'ArrowUp', 25);
+  await press(page, 'ArrowRight', 18);
+  await press(page, 'ArrowDown', 11);
+  await onPoster(page);
+  expect((await log(page)).shots.map(([s]) => s)).toEqual(['found', 'cut1', 'cut2', 'cut3', 'poster']);
+  await expect(heading).toBeFocused();
+  expect(await focusShows(page), 'focus on the name').toBe(true);
+  await readOut(0);
+  await tabReachesAll(page);
+
+  // The arrows run the poster's film, and the left one, held, rewinds it.
+  const time = async () => Number(await root(page).getAttribute('data-time'));
+  const frozen = await time();
+  await expect.poll(async () => {
+    await page.keyboard.press('ArrowRight');
+    return time();
+  }, { intervals: [100] }).toBeGreaterThan(frozen + 0.5);
+  const ran = await time();
+  await page.keyboard.down('ArrowLeft');
+  await expect.poll(time).toBeLessThan(ran - 0.5);
+  await page.keyboard.up('ArrowLeft');
+  await expect(root(page)).toHaveAttribute('data-frozen', 'true');
+
+  // Alt and an arrow stay the browser's own shortcut for back and forward: the film neither takes nor acts on them.
+  await page.evaluate(() => {
+    (window as any).__taken = [];
+    // Added after the film's own listener, so it sees what that one did.
+    addEventListener('keydown', (e) => e.altKey && e.key.startsWith('Arrow') && (window as any).__taken.push(e.defaultPrevented));
+  });
+  const rested = await time();
+  await page.keyboard.press('Alt+ArrowLeft');
+  await page.keyboard.press('Alt+ArrowRight');
+  await page.waitForTimeout(700);
+  await expect(root(page)).toHaveAttribute('data-frozen', 'true');
+  expect(await time()).toBe(rested);
+
+  await page.keyboard.press('Escape');
+  await onLineup();
+  await expect(said).toContainText(`1 of ${total} opened`);
+  // The arrows walk the line-up, along a row and between the two.
+  await expect(panels.nth(1)).toBeFocused();
+  for (const [key, index] of [['ArrowRight', 2], ['ArrowDown', 2 + perRow], ['ArrowUp', 2], ['ArrowLeft', 1]] as const) {
+    await page.keyboard.press(key);
+    await expect(panels.nth(index)).toBeFocused();
+    expect(await focusShows(page), 'focus on a panel').toBe(true);
+  }
+  await tabReachesAll(page);
+  await panels.nth(1).focus();
+  await page.keyboard.press('Alt+ArrowRight');
+  await expect(panels.nth(1)).toBeFocused();
+  expect(await page.evaluate(() => (window as any).__taken), 'Alt and an arrow were taken').toEqual([false, false, false]);
+  // Off the panels, an arrow leads back to the first unopened one.
+  await tabTo(page, page.getByRole('button', { name: 'Pick one for me' }));
+  await page.keyboard.press('ArrowRight');
+
+  for (let i = 1; i < total; i++) {
+    await expect(panels.nth(i)).toBeFocused();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Space');
+    await onPoster(page);
+    await readOut(i);
+    await drawnFull(page);
+    if (i < total - 1) {
+      await page.keyboard.press('Escape');
+      await onLineup();
+    }
+  }
+
+  await tabTo(page, page.getByRole('button', { name: 'One more thing' }));
+  await page.keyboard.press('Enter');
+  await expect(heading).toHaveText(SITE.name);
+  await expect(said).toContainText(`opened all\u00a0${total}`);
+  await tabReachesAll(page);
+
+  // Escape goes back from the ending, and the contact links leave with it.
+  await page.keyboard.press('Escape');
+  await onLineup();
+  await expect(heading).toHaveText(`All ${total}. Nobody talked.`);
+  expect(await contacts(page)).toEqual([]);
+  await tabTo(page, page.getByRole('button', { name: 'One more thing' }));
+  await page.keyboard.press('Enter');
+  await tabTo(page, page.getByRole('button', { name: 'Start again' }));
+  await page.keyboard.press('Enter');
+  await expect(heading).toHaveText('Something is hiding in the dark.');
+});
+
+test('on an upright screen Up and Down walk the four rows, and a shorter row ends where it does', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openFirst(page);
+  await page.keyboard.press('Escape');
+  const panels = page.locator('.panels button');
+  await expect(panels.nth(1)).toBeFocused();
+  // Rows of 4, 3, 4 and 3.
+  for (const [key, index] of [['ArrowDown', 5], ['ArrowDown', 8], ['ArrowUp', 5], ['ArrowUp', 1], ['ArrowRight', 2], ['ArrowRight', 3], ['ArrowDown', 6]] as const) {
+    await page.keyboard.press(key);
+    await expect(panels.nth(index)).toBeFocused();
+  }
+});
+
+test('with less motion, a picture that never compiles gives way to the finished one', async ({ page }) => {
+  await neverCompiles(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await onPoster(page);
+  await expect(page.locator('.picture')).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('.picture')).toHaveAttribute('src', new RegExp(`${filmScenes[0].object}-poster\\.[^/]*webp$`));
+});
+
+test('with less motion the visit goes straight to still posters, and nothing moves', async ({ page }) => {
+  test.setTimeout(240_000);
+  const total = caseStudies.length;
+  const heading = page.getByRole('heading', { level: 1 });
+  const nothingMoves = async (where: string) => {
+    expect(await page.evaluate(() => document.getAnimations().length), `animation on ${where}`).toBe(0);
+  };
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await watch(page);
+  await page.goto('/');
+
+  await onPoster(page);
+  await expect(heading).toHaveText('faultline');
+  await expect(page.getByText('Move to run the film.')).toBeHidden();
+  await expect(root(page)).toHaveAttribute('data-time', /./);
+  const time = await root(page).getAttribute('data-time');
+  for (let i = 0; i < 10; i++) await page.mouse.move(800 + i * 30, 300);
+  await press(page, 'ArrowRight', 5);
+  await page.waitForTimeout(700);
+  await expect(root(page)).toHaveAttribute('data-frozen', 'true');
+  expect(await root(page).getAttribute('data-time')).toBe(time);
+  await drawnFull(page);
+  await nothingMoves('the first poster');
+
+  for (let i = 2; i <= total; i++) {
+    await page.getByRole('button', { name: 'Back to the line-up' }).click();
+    await expect(root(page)).toHaveAttribute('data-shot', 'lineup');
+    await nothingMoves('the line-up');
+    await page.getByRole('button', { name: 'Pick one for me' }).click();
+    await opened(page, i);
+    await onPoster(page);
+    await drawnFull(page);
+    await nothingMoves(`poster ${i}`);
+  }
+  await page.getByRole('button', { name: 'One more thing' }).click();
+  await expect(heading).toHaveText(SITE.name);
+  await nothingMoves('the ending');
+
+  const { shots, changes, captions } = await log(page);
+  expect(new Set([...shots, ...changes].map(([s]) => s))).toEqual(new Set(['poster', 'lineup', 'end']));
+  expect(captions).toEqual([]);
+});
+
+test.describe('without scripts', () => {
+  test.use({ javaScriptEnabled: false });
+
+  test('without scripts the home page links to every Case study and to no contact', async ({ page, request }) => {
+    await page.goto('/');
+    await expect(page.locator('.film')).toBeHidden();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(SITE.name);
+    for (const { name, href } of caseStudies) {
+      await expect(page.getByRole('link', { name, exact: true })).toHaveAttribute('href', href);
+      expect((await request.get(href)).status(), name).toBe(200);
+    }
+    expect(await contacts(page)).toEqual([]);
+    // The list is longer than a short screen, so the page must scroll to its end.
+    await page.setViewportSize({ width: 390, height: 500 });
+    const last = caseStudies[caseStudies.length - 1];
+    await page.getByRole('link', { name: last.name, exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`${last.href}$`));
+  });
 });
