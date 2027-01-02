@@ -425,7 +425,7 @@ test('opened panels turn to colour and show the name, and Pick one for me opens 
   await page.keyboard.press('Space');
   await onPoster(page);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Werkbank');
-  await expect(page.getByText(`3 of ${total} opened`)).toBeVisible();
+  await expect(page.getByText(`3 of ${total} opened`, { exact: true })).toBeVisible();
   // The skips above came right after their picks.
   expectCalm((await log(page)).changes);
 });
