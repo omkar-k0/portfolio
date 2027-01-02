@@ -206,8 +206,9 @@ h1:focus-visible { outline: 0; box-shadow: none; }
   .foot { margin-top: 4px; gap: 0 14px; }
   .foot .try { display: none; }
   .tally { gap: 8px; }
-  .ticks { gap: 3px; }
-  .ticks i { width: 4px; height: 14px; }
+  .ticks { gap: 2px; }
+  .count { white-space: nowrap; }
+  .ticks i { width: 3px; height: 14px; }
 
   .shade { display: none; }
   .film:is([data-shot='dark'], [data-shot='found']) .pan { padding-top: 36px; background: linear-gradient(transparent, #120c07 34px); }
