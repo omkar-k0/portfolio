@@ -4,7 +4,7 @@ import { createRenderer, type Renderer, type SceneObject, type Shot } from './re
 import { Scene } from './sequence';
 import { OBJECTS } from './objects';
 import { showLineup, type PanelScene } from './lineup';
-import { forgetProgress, loadProgress, saveProgress } from './progress';
+import { forgetProgress, loadProgress, saveProgress, storageReadable } from './progress';
 import { showReel } from './ending';
 import { INKS } from './inks';
 
@@ -522,9 +522,15 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
     if (view === 'end') fitReel();
   });
 
-  // A page the browser kept whole while a Case study was read comes back on the poster it was left from.
+  // A page the browser kept whole holds the progress of when it was left, and its next save would overwrite what
+  // was saved since; loading it anew reads that. With storage blocked only the page itself remembers.
   addEventListener('pageshow', (e) => {
-    if (e.persisted && view === 'scene') lineup();
+    if (!e.persisted) return;
+    if (storageReadable()) return location.reload();
+    if (view !== 'scene') return;
+    land();
+    cap.textContent = '';
+    lineup();
   });
 
   // The object hides somewhere in the right half, clear of the words.

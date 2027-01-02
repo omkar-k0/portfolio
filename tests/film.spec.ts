@@ -508,20 +508,29 @@ test('a new tab starts fresh, and this one keeps its progress over a reload', as
   await opened(page, 1);
 });
 
-test('a poster the browser kept whole while away comes back as the line-up', async ({ playwright, baseURL }) => {
+test('a page the browser kept whole comes back with what was opened since', async ({ playwright, baseURL }) => {
+  test.setTimeout(120_000);
   // Playwright turns the browser's back-forward cache off, so this visit runs in a browser that has it on.
   const browser = await playwright.chromium.launch({ channel: process.env.PW_CHANNEL ?? 'chrome', ignoreDefaultArgs: ['--disable-back-forward-cache'] });
   const page = await browser.newPage({ baseURL });
+  // Noted ahead of the film's own handler: without a kept page this visit would prove nothing.
+  await page.addInitScript(() => addEventListener('pageshow', (e) => e.persisted && sessionStorage.setItem('kept', 'true')));
   await openFirst(page);
-  await page.evaluate(() => ((window as any).__kept = true));
   await page.getByRole('link', { name: 'Case study' }).click();
-  await expect(page).toHaveURL(/\/work\/faultline\/$/);
+  await page.getByRole('link', { name: 'Back to the film' }).click();
+  await openNext(page);
+
+  // Back twice: past the Case study, to the page left with one project opened.
   // A page brought back whole fires no second load.
   await page.goBack({ waitUntil: 'commit' });
-  const kept = await page.evaluate(() => (window as any).__kept ?? JSON.stringify((performance.getEntriesByType('navigation')[0] as any).notRestoredReasons));
-  expect(kept, 'the browser loaded the film anew; its reasons').toBe(true);
+  await expect(page).toHaveURL(/\/work\/faultline\/$/);
+  await page.goBack({ waitUntil: 'commit' });
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('The line-up.');
-  await opened(page, 1);
+  const reasons = await page.evaluate(() => JSON.stringify((performance.getEntriesByType('navigation')[0] as any).notRestoredReasons));
+  expect(await page.evaluate(() => sessionStorage.getItem('kept')), `the browser loaded the film anew: ${reasons}`).toBe('true');
+  await opened(page, 2);
+  await openNext(page);
+  await opened(page, 3);
   await browser.close();
 });
 

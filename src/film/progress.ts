@@ -19,6 +19,15 @@ export function loadProgress(): Progress | null {
   }
 }
 
+export function storageReadable(): boolean {
+  try {
+    sessionStorage.getItem(KEY);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function saveProgress(progress: Progress) {
   try {
     sessionStorage.setItem(KEY, JSON.stringify(progress));
