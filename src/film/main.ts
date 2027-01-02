@@ -36,6 +36,9 @@ const TOO_SLOW_MS = 40;
 const COMPILE_LIMIT_MS = 10_000;
 // A finger that travels this far is dragging, not holding.
 const HOLD_SLOP_PX = 8;
+// An arrow key moves the torch or the hand this far, as a share of the screen.
+const STEP = 0.04;
+const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const ease = (t: number) => 1 - (1 - t) ** 3;
@@ -251,8 +254,14 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
     // The name may be measured before its typeface has arrived.
     void document.fonts.ready.then(() => view === 'scene' && fit());
     move([{ transform: 'scale(1.06) rotate(.7deg)' }, { transform: 'none' }], 190, 'cubic-bezier(.2,1.4,.4,1)');
-    $('.sr').textContent = [...poster.querySelectorAll('h1, .line, .sub')].map((e) => e.textContent).join(' ');
+    announce(poster, tally.querySelector('.count')!);
     if (keyboard) title.focus({ preventScroll: true });
+  };
+
+  /** Reads out the headings and lines of what is on screen, and the count where given. */
+  const announce = (words: HTMLElement, count?: Element) => {
+    const parts = [...words.querySelectorAll('h1, .line, .sub'), ...(count ? [count] : [])];
+    $('.sr').textContent = parts.map((e) => e.textContent).join(' ');
   };
 
   const write = (selector: string, text = '') => {
@@ -296,7 +305,8 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
       canvas.hidden = true;
       notBefore = lineupAt + LINEUP_MS;
     }
-    if (!renderer || !object) return whenCalm(freeze);
+    // With less motion there are no cuts: the still poster comes straight away.
+    if (!renderer || !object || reduced) return whenCalm(freeze);
     waiting = true;
     if (panel) take(panel);
   };
@@ -307,8 +317,15 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
   let builtUpright = false;
   const buildLineup = () => showLineup(panels, scenes, seen, (builtUpright = upright()));
 
+  const focusPanel = () =>
+    (panels.querySelector<HTMLElement>('button:not(.seen)') ?? panels.querySelector('button'))!.focus({ preventScroll: true });
+
   const lineup = () => {
     view = 'lineup';
+    // Coming back from the ending takes its contact links out of the page again.
+    finale.hidden = true;
+    reel.hidden = true;
+    finale.querySelector(':scope > .acts')?.remove();
     lineupAt = performance.now();
     const left = scenes.length - seen.size;
     buildLineup();
@@ -328,8 +345,8 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
     delete root.dataset.object;
     show('lineup');
     fitPanels();
-    $('.sr').textContent = [...hub.querySelectorAll('h1, .sub')].map((e) => e.textContent).join(' ');
-    if (keyboard) (panels.querySelector<HTMLElement>('button:not(.seen)') ?? panels.querySelector('button'))!.focus({ preventScroll: true });
+    announce(hub, tally.querySelector('.count')!);
+    if (keyboard) focusPanel();
   };
 
   // The red field leaves room for two lanes of posters above the words.
@@ -355,7 +372,7 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
     show('end');
     sound.chord();
     fitReel();
-    $('.sr').textContent = [...finale.querySelectorAll('h1, .line, .sub')].map((e) => e.textContent).join(' ');
+    announce(finale);
     if (keyboard) finale.querySelector('h1')!.focus({ preventScroll: true });
   };
 
@@ -390,6 +407,8 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
   };
 
   const drawScene = (r: Renderer, object: SceneObject) => {
+    // Shown before it is measured: a hidden canvas has no size, and a still poster is drawn only once.
+    canvas.hidden = false;
     const width = sheet.clientWidth;
     const height = sheet.clientHeight;
     const narrow = upright();
@@ -446,6 +465,7 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
         hunt.found = true;
         cap.textContent = 'Found it.';
         cap.dataset.b = '0';
+        $('.sr').textContent = cap.textContent;
         show('found');
       }
     } else {
@@ -477,8 +497,9 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
         }
       }
     } else {
-      const moving = now - pointer.moved < MOVING_MS;
-      if (scene.poster(dt, { moving, holding: pointer.holding })) dirty = true;
+      // With less motion the poster stays still under a moving hand.
+      const moving = !reduced && now - pointer.moved < MOVING_MS;
+      if (scene.poster(dt, { moving, holding: !reduced && pointer.holding })) dirty = true;
       const frozen = String(scene.freeze > 0.5);
       if (frozen !== root.dataset.frozen) {
         noteChange();
@@ -605,8 +626,7 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
   for (const type of ['pointerup', 'pointercancel'] as const) {
     stage.addEventListener(type, (e) => {
       clearTimeout(press);
-      if (pointer.holding) pointer.moved = performance.now() - 300;
-      pointer.holding = false;
+      release();
       finger = null;
       // A lifted finger takes the torch with it.
       if (e.pointerType === 'touch' && view === 'dark') pointer.used = false;
@@ -654,12 +674,70 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
     root.addEventListener(type, () => (stirred = performance.now()), { passive: true });
   }
 
+  /** An arrow key does what the pointer does: moves the torch, or the hand that runs the film. */
+  const nudge = ([x, y]: [number, number]) => {
+    // The wandering torch is taken over where it is.
+    if (view === 'dark' && !pointer.used) [pointer.x, pointer.y] = [pointer.sx, pointer.sy];
+    pointer.x = clamp(pointer.x + x * STEP, 0, 1);
+    pointer.y = clamp(pointer.y + y * STEP, 0, 1);
+    pointer.moved = performance.now();
+    pointer.used = true;
+    started ||= Date.now();
+  };
+  /** Moves the focus to the panel beside, above or below. */
+  const walk = ([x, y]: [number, number]) => {
+    const all = [...panels.querySelectorAll('button')];
+    const here = document.activeElement as HTMLButtonElement;
+    const at = all.indexOf(here);
+    if (at < 0) return focusPanel();
+    let next: Element | undefined = all[at + x];
+    if (y) {
+      const row = here.parentElement!;
+      const other = y > 0 ? row.nextElementSibling : row.previousElementSibling;
+      // A shorter row ends where its last panel is.
+      next = other?.children[Math.min([...row.children].indexOf(here), other.children.length - 1)];
+    }
+    (next as HTMLButtonElement | undefined)?.focus({ preventScroll: true });
+  };
+  const release = () => {
+    if (pointer.holding) pointer.moved = performance.now() - 300;
+    pointer.holding = false;
+  };
+
   addEventListener('keydown', (e) => {
     keyboard = true;
-    if (view !== 'scene' || !(waiting || scene.cutting) || e.repeat || e.key === 'Shift') return;
-    whenCalm(freeze);
-    if (e.key !== 'Tab') e.preventDefault();
+    if (view === 'scene' && (waiting || scene.cutting)) {
+      if (e.repeat || e.key === 'Shift') return;
+      // An arrow still moving the torch as the cuts start is not a wish to skip them.
+      if (ARROWS[e.key]) {
+        if (!e.altKey && !e.ctrlKey && !e.metaKey) e.preventDefault();
+        return;
+      }
+      whenCalm(freeze);
+      if (e.key !== 'Tab') e.preventDefault();
+      return;
+    }
+    // Leaves the browser's own shortcuts alone, such as Alt and an arrow for back.
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (e.key === 'Escape') {
+      if (!e.repeat && (view === 'scene' || view === 'end')) whenCalm(lineup);
+      return;
+    }
+    const way = ARROWS[e.key];
+    if (!way) return;
+    e.preventDefault();
+    if (view === 'lineup') walk(way);
+    else if (view !== 'end') {
+      nudge(way);
+      // On a poster the left arrow, held, rewinds as a press does.
+      if (view === 'scene' && e.key === 'ArrowLeft') pointer.holding = true;
+    }
   });
+  addEventListener('keyup', (e) => {
+    if (e.key === 'ArrowLeft') release();
+  });
+  // A key let go in another window sends no keyup.
+  addEventListener('blur', release);
 
   addEventListener('resize', () => {
     dirty = true;
@@ -696,6 +774,9 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
     lineup();
     // The words under the panels change height when their typeface arrives.
     void document.fonts.ready.then(() => view === 'lineup' && fitPanels());
+  } else if (reduced) {
+    // No torch hunt either: the visit starts on the first still poster.
+    open(0);
   } else {
     show('dark');
     // The words' height settles when their typeface arrives, and the hiding place goes by it.
