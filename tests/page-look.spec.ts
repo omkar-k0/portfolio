@@ -4,7 +4,8 @@ import { lowContrast } from './contrast';
 
 // Intent (spec #28, ticket #34): About, Hiring, Notes, the list of all work, the privacy page and the error page
 // take the film look with the same words and addresses, the share picture and icon match, and the case study
-// about this site says it describes the first version. Runs on the build made with FILM=on.
+// about this site says it describes the first version. Ticket #31 adds one section and two typeface names to the
+// privacy page of the film build alone. Runs on the build made with FILM=on.
 
 // Today's build, served beside the film build: the address of the other project in playwright.config.ts.
 const today = () => test.info().config.projects.find((p) => p.name === 'site')!.use.baseURL!;
@@ -18,6 +19,19 @@ async function read(page: Page, url: string) {
   await page.goto(url);
   return page.evaluate(() => {
     const main = document.querySelector<HTMLElement>('main')!;
+    // What only the film's privacy page says is taken out, and the numbers of the headings with it, since the
+    // section moves the later ones up. tests/film.spec.ts owns those words.
+    if (location.pathname === '/datenschutz/') {
+      for (const h of main.querySelectorAll('h2')) {
+        if (h.textContent!.includes('Fortschritt im Film')) {
+          h.nextElementSibling!.remove();
+          h.remove();
+        } else h.textContent = h.textContent!.replace(/^\d+\. /, '');
+      }
+      for (const para of main.querySelectorAll('p')) {
+        if (para.textContent!.includes('Shrikhand')) para.textContent = para.textContent!.replace(', Shrikhand und Barlow Condensed', '');
+      }
+    }
     return {
       title: document.title,
       description: document.querySelector('meta[name="description"]')!.getAttribute('content'),
