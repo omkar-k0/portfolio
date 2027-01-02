@@ -20,10 +20,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; }
 .film[data-tone='cream'] { --ground: #f0dfba; --onslab: #f0dfba; }
 .film[data-tone='green'] { --ground: #1d5441; --on: var(--cream); --slab: var(--cream); --onslab: var(--ink); }
 .sheet, .stage, .stage canvas, .shade, .fly { position: absolute; inset: 0; }
-.sheet { overflow: hidden; }
+/* Clipped, not only hidden: the bars waiting below must not make room to scroll into. */
+.sheet { overflow: hidden; overflow: clip; }
 .stage { touch-action: none; user-select: none; -webkit-user-select: none; }
 .stage canvas { width: 100%; height: 100%; display: block; }
-/* The flat poster ground, which is all there is to see without WebGL. */
+/* The flat poster ground, which the finished picture stands on where nothing is drawn. */
 .film[data-frozen='true'] .stage { background: var(--ground); }
 .film:focus-within { outline: none; }
 
@@ -79,7 +80,7 @@ h1:focus-visible { outline: 0; box-shadow: none; }
 @keyframes slam { from { opacity: 0; transform: rotate(-9deg) scale(1.7); } }
 @keyframes slide { from { opacity: 0; transform: translateX(-70px); } }
 
-/* the line-up: slanted panels in two rows, and what is said under them */
+/* the line-up: slanted panels in two rows, four on an upright phone, and what is said under them */
 .panels { position: absolute; left: 0; right: 0; top: 0; display: flex; flex-direction: column; gap: 7px; overflow: hidden; background: #0b0805; }
 .row { flex: 1; min-height: 0; display: flex; margin: 0 -2.4cqw; }
 .panels button {
@@ -101,6 +102,9 @@ h1:focus-visible { outline: 0; box-shadow: none; }
 .panels button.seen[data-tone='cream'] { background: #f0dfba; }
 .panels button.seen[data-tone='green'] { background: #1d5441; }
 .row button.seen img { left: 50%; top: 46%; height: auto; width: max(100%, 20cqh); min-width: 0; filter: none; }
+/* The end panels run off the screen, so their names keep to the part that shows. */
+.row button:first-child span { left: 2.4cqw; }
+.row button:last-child span { right: 2.4cqw; }
 @media (hover: hover) {
   .panels button:hover { flex-grow: 1.9; }
   .panels button:hover img { transform: translate(-50%, -50%) scale(1.14); filter: none; }
@@ -217,6 +221,8 @@ h1:focus-visible { outline: 0; box-shadow: none; }
   .row { margin: 0 -3cqw; }
   .panels button { --slant: 4.4cqw; }
   .panels span { font-size: 14px; bottom: 6px; max-width: 84%; padding: 2px 5px 3px; }
+  .row button:first-child span { left: 3cqw; }
+  .row button:last-child span { right: 3cqw; }
   .row button.seen img { width: auto; height: 88%; top: 40%; }
   .film[data-shot='lineup'] .pan { padding-top: 14px; }
   .hub { display: block; }
@@ -225,7 +231,7 @@ h1:focus-visible { outline: 0; box-shadow: none; }
   .hub .acts { margin-top: 12px; }
 
   .film[data-shot='end'] .pan { padding-top: 42px; }
-  .finale h1 { font-size: min(86px, 17cqw, 12cqh); white-space: normal; }
+  .finale h1 { font-size: min(86px, 15cqw, 12cqh); white-space: normal; }
   .finale .acts .link { padding: 0; margin-right: 10px; min-height: 44px; }
 }
 @container (max-height: 620px) and (max-aspect-ratio: 86/100) {
@@ -242,5 +248,6 @@ h1:focus-visible { outline: 0; box-shadow: none; }
 }
 @container (max-width: 340px) {
   .foot { font-size: 13px; }
+  .panels span { font-size: 12.5px; padding: 2px 3px; }
   .ticks { display: none; }
 }

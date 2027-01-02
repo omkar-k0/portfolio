@@ -195,28 +195,36 @@ async function expectPicture(page: Page, name: RegExp) {
 
 const posterOf = (slug: string) => new RegExp(`${filmScenes.find((s) => s.slug === slug)!.object}-poster\\.[^/]*webp$`);
 
-test('without WebGL a full visit shows every poster, the same buttons and the ending', async ({ page }) => {
-  test.setTimeout(180_000);
-  await page.addInitScript(noWebGL);
-  await page.goto('/');
-  await expectPicture(page, /plate\.[^/]*webp$/);
-  await expect(page.getByText(`One project out of ${TOTAL}. Press to turn the light on.`)).toBeVisible();
-  await button(page, 'Turn the light on').click();
-  for (let i = 1; i <= TOTAL; i++) {
-    await onPoster(page);
-    const href = (await page.getByRole('link', { name: 'Case study' }).getAttribute('href'))!;
-    await expectPicture(page, posterOf(href.split('/')[2]));
-    await expect(page.getByText('to run the film')).toHaveCount(2);
-    for (const hint of await page.getByText('to run the film').all()) await expect(hint).toBeHidden();
-    if (i === TOTAL) break;
-    await button(page, 'Back to the line-up').click();
-    await expect(page.locator('.picture')).toBeHidden();
-    await button(page, 'Pick one for me').click();
-  }
-  await button(page, 'One more thing').click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(SITE.name);
-  await expect(page.getByRole('link', { name: 'Email me' })).toBeVisible();
-  await expect(page.locator('.lane i').first()).toHaveAttribute('style', /poster/);
+test.describe('without WebGL, on a phone', () => {
+  test.use(touch);
+
+  test('without WebGL a full visit shows every poster, the same buttons and the ending', async ({ page }) => {
+    test.setTimeout(420_000);
+    await page.addInitScript(noWebGL);
+    await page.goto('/');
+    await expectPicture(page, /plate\.[^/]*webp$/);
+    await expect(page.getByText(`One project out of ${TOTAL}. Press to turn the light on.`)).toBeVisible();
+    await expectWhole(page, 'the opening');
+    await button(page, 'Turn the light on').tap();
+    for (let i = 1; i <= TOTAL; i++) {
+      await onPoster(page);
+      const href = (await page.getByRole('link', { name: 'Case study' }).getAttribute('href'))!;
+      await expectPicture(page, posterOf(href.split('/')[2]));
+      await expect(page.getByText('to run the film')).toHaveCount(2);
+      for (const hint of await page.getByText('to run the film').all()) await expect(hint).toBeHidden();
+      // The first, and the longest name.
+      if (i === 1 || i === 3) await expectWhole(page, `poster ${i}`);
+      if (i === TOTAL) break;
+      await button(page, 'Back to the line-up').tap();
+      await expect(page.locator('.picture')).toBeHidden();
+      await button(page, 'Pick one for me').tap();
+    }
+    await button(page, 'One more thing').tap();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(SITE.name);
+    await expect(page.getByRole('link', { name: 'Email me' })).toBeVisible();
+    await expect(page.locator('.lane i').first()).toHaveAttribute('style', /poster/);
+    await expectWhole(page, 'the ending');
+  });
 });
 
 test('a graphics context lost in mid-visit gives way to the pictures', async ({ page }) => {
@@ -227,6 +235,83 @@ test('a graphics context lost in mid-visit gives way to the pictures', async ({ 
   await page.locator('canvas').evaluate((c: HTMLCanvasElement) => c.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext());
   await expectPicture(page, posterOf('faultline'));
   await expect(page.locator('canvas')).toBeHidden();
+});
+
+/** Takes the graphics context away, as a phone short of memory does. */
+const lose = (page: Page) => page.locator('canvas').evaluate((c: HTMLCanvasElement) => c.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext());
+
+test('a context lost on "Found it." still opens the first project', async ({ page }) => {
+  await page.addInitScript(() => addEventListener('DOMContentLoaded', () => {
+    const film = document.querySelector<HTMLElement>('.film')!;
+    new MutationObserver((_, watching) => {
+      if (film.dataset.shot !== 'found') return;
+      watching.disconnect();
+      film.querySelector('canvas')!.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext();
+    }).observe(film, { attributeFilter: ['data-shot'] });
+  }));
+  await page.setViewportSize(PHONE);
+  await page.goto('/');
+  await expect(root(page)).toHaveAttribute('data-time', /./);
+  // Rest the pointer on place after place above the words.
+  search: for (const y of [0.3, 0.22, 0.38, 0.15, 0.45]) {
+    for (const x of [0.5, 0.32, 0.68, 0.2, 0.8]) {
+      await page.mouse.move(PHONE.width * x, PHONE.height * y);
+      await page.waitForTimeout(700);
+      if ((await root(page).getAttribute('data-shot')) !== 'dark') break search;
+    }
+  }
+  await onPoster(page);
+  await expectPicture(page, posterOf('faultline'));
+});
+
+test('a context lost during a cut keeps the poster for its turn', async ({ page }) => {
+  // A clock the test steps, so that the two cuts are less than a second apart however slow the computer is.
+  await page.clock.install({ time: 0 });
+  await page.clock.pauseAt(1000);
+  await page.goto('/');
+  await button(page, 'Turn the light on').click();
+  const stepTo = (shot: string) => expect.poll(async () => {
+    await page.clock.runFor(20);
+    return root(page).getAttribute('data-shot');
+  }, { timeout: 30_000, intervals: [1] }).toBe(shot);
+  await stepTo('cut2');
+  await lose(page);
+  await expect(root(page)).toHaveAttribute('data-pictures', 'true');
+  expect(await root(page).getAttribute('data-shot'), 'the next change of the picture waits').toBe('cut2');
+  await expect(page.locator('.picture')).toBeHidden();
+  await stepTo('poster');
+  await expectPicture(page, posterOf('faultline'));
+});
+
+test('a context lost while the film runs settles on the finished poster', async ({ page }) => {
+  await page.goto('/');
+  await button(page, 'Turn the light on').click();
+  await page.keyboard.press('Space');
+  await onPoster(page);
+  let x = 900;
+  await expect.poll(async () => {
+    await page.mouse.move((x = x === 900 ? 960 : 900), 500);
+    return root(page).getAttribute('data-frozen');
+  }, { intervals: [100] }).toBe('false');
+  await lose(page);
+  await expect(root(page)).toHaveAttribute('data-frozen', 'true');
+  await expectPicture(page, posterOf('faultline'));
+});
+
+test('a low wide window keeps both lanes of the ending above the words', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 580 });
+  const opened = JSON.stringify({ opened: caseStudies.map((c) => c.href.split('/')[2]), started: Date.now() });
+  await page.addInitScript((progress) => sessionStorage.setItem('film', progress), opened);
+  await page.goto('/');
+  await button(page, 'One more thing').click();
+  await expect(page.locator('.lane')).toHaveCount(2);
+  // Two lanes show, so each takes half of what the words leave.
+  const { lanes, half } = await page.evaluate(() => ({
+    lanes: [...document.querySelectorAll<HTMLElement>('.lane i:first-child')].map((i) => i.offsetHeight),
+    half: Math.max(70, (document.querySelector<HTMLElement>('.pan')!.offsetTop + 48) / 2 - 8),
+  }));
+  expect(lanes).toHaveLength(2);
+  for (const lane of lanes) expect(Math.abs(lane - half)).toBeLessThanOrEqual(1);
 });
 
 test('a slow device lowers the picture quality first, then switches to pictures', async ({ page }) => {
@@ -262,8 +347,9 @@ test('a slow device lowers the picture quality first, then switches to pictures'
 
 test('everything a full visit loads is at most 3 MB', async ({ page }) => {
   test.setTimeout(240_000);
-  const sizes = new Map<string, Promise<number>>();
-  page.on('response', (r) => sizes.set(r.url(), r.body().then((b) => b.length, () => 0)));
+  const sizes = new Map<string, Promise<number | Error>>();
+  // A file that cannot be read fails the test: counting it as nothing would undercount the visit.
+  page.on('response', (r) => sizes.set(r.url(), r.body().then((b) => b.length, (error) => new Error(`${r.url()}: ${error}`))));
   await page.goto('/');
   await button(page, 'Turn the light on').click();
   await page.keyboard.press('Space');
@@ -276,7 +362,9 @@ test('everything a full visit loads is at most 3 MB', async ({ page }) => {
   }
   await button(page, 'One more thing').click();
   await page.waitForLoadState('networkidle');
-  const total = (await Promise.all(sizes.values())).reduce((a, b) => a + b, 0);
+  const read = await Promise.all(sizes.values());
+  expect(read.filter((size) => size instanceof Error).map(String), 'files that could not be read').toEqual([]);
+  const total = (read as number[]).reduce((a, b) => a + b, 0);
   console.log(`a full visit loads ${total} bytes in ${sizes.size} files`);
   expect(total).toBeGreaterThan(500_000);
   expect(total).toBeLessThanOrEqual(3_000_000);

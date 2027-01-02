@@ -138,6 +138,9 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
 
   /** The finished picture that stands where the canvas would draw. */
   const paint = () => {
+    // A scene still cutting keeps what is on screen until its poster's turn.
+    if (view === 'scene' && (waiting || scene.cutting)) return;
+    canvas.hidden = true;
     const still = view === 'dark' ? scenes[0].still?.lit : view === 'scene' ? scenes[current].still?.poster : undefined;
     picture.hidden = !still;
     if (still) picture.src = still;
@@ -175,7 +178,8 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
     // The factors are that many lines of slab, in font sizes.
     const slab = title.textContent!.length > 24 ? 3.3 : 2.3;
     // An upright phone keeps the top of the screen for the object.
-    const room = sheet.clientHeight * (upright() ? 0.62 : 0.8);
+    // On a phone on its side the tilted name needs headroom too.
+    const room = sheet.clientHeight * (upright() ? 0.62 : sheet.clientHeight < 520 ? 0.74 : 0.8);
     while ((title.offsetHeight > size * slab + 12 || poster.offsetHeight > room) && size > 32) {
       title.style.fontSize = `${(size -= 2)}px`;
     }
@@ -330,8 +334,8 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
 
   // The red field leaves room for two lanes of posters above the words.
   const fitReel = () => {
-    // A short screen has room for one lane (film.css).
-    const lanes = sheet.clientHeight > 620 ? 2 : 1;
+    // A short screen shows one lane; which screens is the styles' rule.
+    const lanes = [...reel.children].filter((lane) => getComputedStyle(lane).display !== 'none').length;
     reel.style.setProperty('--lane', `${Math.max(70, (pan.offsetTop + 48) / lanes - 8)}px`);
   };
 
@@ -485,13 +489,23 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
     drawScene(r, object);
   };
 
+  /** Swaps to the pictures when the picture may next change, from whatever the film was doing. */
   const toPictures = () => {
+    if (!renderer) return;
     renderer = null;
     root.dataset.pictures = 'true';
-    canvas.hidden = true;
     delete root.dataset.object;
-    if (view === 'scene' && (waiting || scene.cutting)) whenCalm(freeze);
-    paint();
+    // Nothing would draw the found object's light coming up, so its project opens now.
+    if (view === 'dark' && hunt.found) return open(0);
+    whenCalm(() => {
+      if (view === 'scene') {
+        if (waiting || scene.cutting) return freeze();
+        scene.skip();
+        root.dataset.frozen = 'true';
+      }
+      if (view === 'dark' || view === 'scene') noteChange();
+      paint();
+    });
   };
 
   /** Takes the time since a drawn frame, and lowers the quality on a device that cannot keep up. */
