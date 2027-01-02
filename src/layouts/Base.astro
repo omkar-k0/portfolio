@@ -3,16 +3,20 @@ import '../styles/global.css';
 import Nav from '../components/Nav.astro';
 import Footer from '../components/Footer.astro';
 import FilmEnd from '../film/FilmEnd.astro';
+import PosterStrip from '../film/PosterStrip.astro';
+import type { ComponentProps } from 'astro/types';
 import { FILM } from '../film/on';
 import { SITE } from '../config';
 import Analytics from '@vercel/analytics/astro';
 
 // film: the page takes the film build's look (src/film/pages.css) and its footer.
-interface Props { title?: string; description?: string; film?: boolean }
+// strip: with film, the posters above the page's title.
+interface Props { title?: string; description?: string; film?: boolean; strip?: ComponentProps<typeof PosterStrip>['set'] }
 const {
   title = `${SITE.name} · ${SITE.role}`,
   description = `${SITE.pitch} Case studies with measured results, in finance, data pipelines, operations and NLP.`,
   film = false,
+  strip,
 } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 ---
@@ -43,7 +47,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
   <body>
     <a class="skip" href="#main">Skip to content</a>
     <Nav />
-    <main id="main"><slot /></main>
+    <main id="main">{film && strip && <PosterStrip set={strip} />}<slot /></main>
     {film ? <FilmEnd /> : <Footer />}
     <Analytics />
   </body>

@@ -2,6 +2,8 @@
 import CaseStudy from '../../layouts/CaseStudy.astro';
 import ThoughtProcess from '../../components/ThoughtProcess.astro';
 import type { Metric } from '../../data/projects';
+// Keep the film import last, as in the layouts.
+import { FILM } from '../../film/on';
 
 const repo = 'https://github.com/omkar-k0/portfolio';
 
@@ -31,6 +33,7 @@ const toc = [
 ];
 ---
 <CaseStudy
+  note={FILM ? 'Note, January 2027: this page describes the first version of this website.' : undefined}
   title="This website"
   question="Can a portfolio prove its claims instead of asking you to trust them?"
   description="How omkarkhadilkar.dev was designed and built: four reference sites, an evidence tag on every number, static pages with no cookies, and a build that refuses to publish an incomplete legal page."

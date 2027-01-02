@@ -1,8 +1,10 @@
 ---
 import Base from '../layouts/Base.astro';
+// Keep the film import last: above the others they reorder the inlined styles of a normal build.
+import { FILM } from '../film/on';
 ---
-<Base title="Not found · Omkar Khadilkar">
-  <section class="nf wrap">
+<Base title="Not found · Omkar Khadilkar" film={FILM} strip="lost">
+  <section class:list={['nf', 'wrap', FILM && 'head']}>
     <p class="label">404</p>
     <h1>This page doesn't exist yet.</h1>
     <p class="sub">Some case studies are still being written. Everything live is on the home page.</p>

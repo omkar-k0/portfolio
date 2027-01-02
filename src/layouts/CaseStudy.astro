@@ -22,8 +22,10 @@ interface Props {
   // Exact commands to rerun the numbers on this page. Rendered as the last section.
   // public: false when the numbers cannot be rerun from public files yet (the page says so instead).
   reproduce?: { repo: string; commands: string; files: { path: string; what: string }[]; note?: string; public?: boolean };
+  // A dated line above everything else, for a page that has since fallen behind its subject.
+  note?: string;
 }
-const { title, question, description, crumb, links, metrics, facts, toc, stack, tldr, reproduce } = Astro.props;
+const { title, question, description, crumb, links, metrics, facts, toc, stack, tldr, reproduce, note } = Astro.props;
 // Previous / Next follow the work index, over the projects that have a Case study.
 const { prev, next } = caseStudyChain(Astro.url.pathname);
 const fullToc = reproduce ? [...toc, { id: 'reproduce', label: 'Reproduce it' }] : toc;
@@ -38,7 +40,7 @@ const allWork = FILM ? { href: '/work/', hint: 'The full list' } : { href: '/#wo
   <article class="cs" data-kind={kind}>
     <header class="cs-head" data-kind={kind}>
      <div class="wrap">
-      <p class="label crumb"><i class="sw" aria-hidden="true"></i><a href={allWork.href}>Work</a> · {crumb}</p>
+      {note && <p class="dated">{note}</p>}<p class="label crumb"><i class="sw" aria-hidden="true"></i><a href={allWork.href}>Work</a> · {crumb}</p>
       <h1>{title}</h1>
       <p class="q">{question}</p>
       <div class="cs-links">

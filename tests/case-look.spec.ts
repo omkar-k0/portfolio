@@ -11,12 +11,14 @@ test.describe.configure({ timeout: 90_000 });
 const today = () => test.info().config.projects.find((p) => p.name === 'site')!.use.baseURL!;
 const PHONE = { width: 390, height: 844 };
 
-/** Everything a reader gets from a case study, header, footer and the links to the work list aside. */
+/** Everything a reader gets from a case study, header, footer, the links to the work list and the film's dated line aside. */
 async function read(page: Page, url: string) {
   await page.goto(url);
   return page.evaluate(() => {
     const article = document.querySelector<HTMLElement>('article.cs')!;
     const workLinks = [...article.querySelectorAll<HTMLElement>('.crumb a, .pn .all')];
+    // page-look.spec.ts owns the dated line.
+    article.querySelector('.dated')?.remove();
     // innerText is what is on screen, so it also catches words a stylesheet hides.
     workLinks.forEach((a) => (a.style.display = 'none'));
     const seen = article.innerText.replace(/\s+/g, ' ').trim().toLowerCase();

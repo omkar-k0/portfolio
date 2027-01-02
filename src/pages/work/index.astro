@@ -2,12 +2,14 @@
 import Base from '../../layouts/Base.astro';
 import EvidenceTag from '../../components/EvidenceTag.astro';
 import { work } from '../../data/projects';
+// Keep the film import last: above the others they reorder the inlined styles of a normal build.
+import { FILM } from '../../film/on';
 
 const kinds = ['Product', 'Open source', 'Research', 'Tool'] as const;
 const count = (k: string) => work.filter((w) => w.kind === k).length;
 const caseStudies = work.filter((w) => w.href.startsWith('/work/')).length;
 ---
-<Base title="Work · Omkar Khadilkar" description="Every project, numbered straight through: products, open source, research and tools, each with its key number and how it was measured.">
+<Base title="Work · Omkar Khadilkar" description="Every project, numbered straight through: products, open source, research and tools, each with its key number and how it was measured." film={FILM} strip="work">
   <section class="head wrap">
     <p class="label">Work</p>
     <h1>{work.length} projects, numbered straight through.</h1>

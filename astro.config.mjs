@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { cpSync, readFileSync } from 'node:fs';
 import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
 
@@ -20,9 +20,17 @@ const film = {
   },
 };
 
+// The film's share picture and browser icon take the place of today's under the same addresses.
+const filmFiles = {
+  name: 'film-files',
+  hooks: {
+    'astro:build:done': ({ dir }) => cpSync(new URL('./src/film/public/', import.meta.url), dir, { recursive: true }),
+  },
+};
+
 export default defineConfig({
   site: 'https://omkarkhadilkar.dev',
   trailingSlash: 'always',
-  integrations: [sitemap()],
+  integrations: process.env.FILM === 'on' ? [sitemap(), filmFiles] : [sitemap()],
   vite: { plugins: process.env.FILM === 'on' ? [film] : [] },
 });

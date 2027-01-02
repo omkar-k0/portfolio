@@ -5,6 +5,8 @@ import { SITE } from '../config';
 import Elsewhere from '../components/Elsewhere.astro';
 import Photo from '../components/Photo.astro';
 import { proof, flagships, kindOf } from '../data/projects';
+// Keep the film import last: above the others they reorder the inlined styles of a normal build.
+import { FILM } from '../film/on';
 // A proof links to its case study when one is published (any src/pages/work/*.astro not starting with _).
 const ready = new Set([
   ...flagships.filter((f) => f.ready).map((f) => f.slug),
@@ -25,7 +27,7 @@ const roles = [
   { title: 'Data science', line: 'Modelling, calibration, regression and honest evaluation' },
 ];
 ---
-<Base title="Hiring · Omkar Khadilkar" description="Available now as a working student, 20 hours a week, in AI engineering, data engineering, data analytics or data science. Essen and NRW, on site or remote.">
+<Base title="Hiring · Omkar Khadilkar" description="Available now as a working student, 20 hours a week, in AI engineering, data engineering, data analytics or data science. Essen and NRW, on site or remote." film={FILM} strip="hiring">
   <section class="head">
    <div class="wrap head-in">
     <div class="head-text">
