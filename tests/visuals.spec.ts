@@ -3,7 +3,7 @@ import { caseStudies } from '../src/data/projects';
 import { lowContrast } from './contrast';
 
 // Criterion 9 "First visual impression" (docs/SCORING.md), the case-study progress bar and the photo slot.
-// Run against the production build: npm run build && npm test
+// Run against the production build: npm test
 // The film build runs these too, except the tests tagged @old-home, which read today's home page.
 
 // One palette per build, by Playwright project name.

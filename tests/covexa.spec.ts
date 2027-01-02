@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 
 // CovexA was client work at a company. The site owner managed it and asked for a page that says so, credits the
 // developers, names no client and shows a diagram instead of the program's screens.
-// Run against the production build: npm run build && npm test
+// Run against the production build: npm test
 
 const PAGE = '/work/covexa/';
 
