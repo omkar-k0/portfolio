@@ -1,7 +1,15 @@
 ---
-// Four posters in slanted panels above a page's title. The pictures are set in pages.css.
-// set: which four; without one, the case studies' four.
-interface Props { set?: 'about' | 'hiring' | 'notes' | 'work' | 'legal' | 'lost' }
-const { set } = Astro.props;
+// Four posters in slanted panels above a page's title. Each one's picture and colour are in pages.css.
+const SETS = {
+  cases: ['gears', 'crack', 'drop', 'sift'],
+  about: ['phone', 'clapperboard', 'trophy', 'plant'],
+  hiring: ['coins', 'scale', 'hammer', 'metal-hall'],
+  notes: ['lie-detector', 'drop', 'magnifier', 'gears'],
+  work: ['crack', 'trophy', 'lie-detector', 'metal-hall'],
+  legal: ['hammer', 'magnifier', 'phone', 'scale'],
+  lost: ['sift', 'clapperboard', 'plant', 'drop'],
+};
+interface Props { set?: keyof typeof SETS }
+const { set = 'cases' } = Astro.props;
 ---
-<div class:list={['strip', set && `strip-${set}`]} aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<div class="strip" aria-hidden="true">{SETS[set].map((poster) => <i class={`p-${poster}`}></i>)}</div>
