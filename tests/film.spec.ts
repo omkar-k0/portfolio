@@ -727,6 +727,32 @@ test('a full visit with keys alone: Tab, arrows, Enter and Escape, with the focu
   await readOut(0);
   await tabReachesAll(page);
 
+  // The arrows run the poster's film, and the left one, held, rewinds it.
+  const time = async () => Number(await root(page).getAttribute('data-time'));
+  const frozen = await time();
+  await expect.poll(async () => {
+    await page.keyboard.press('ArrowRight');
+    return time();
+  }, { intervals: [100] }).toBeGreaterThan(frozen + 0.5);
+  const ran = await time();
+  await page.keyboard.down('ArrowLeft');
+  await expect.poll(time).toBeLessThan(ran - 0.5);
+  await page.keyboard.up('ArrowLeft');
+  await expect(root(page)).toHaveAttribute('data-frozen', 'true');
+
+  // Alt and an arrow stay the browser's own shortcut for back and forward: the film neither takes nor acts on them.
+  await page.evaluate(() => {
+    (window as any).__taken = [];
+    // Added after the film's own listener, so it sees what that one did.
+    addEventListener('keydown', (e) => e.altKey && e.key.startsWith('Arrow') && (window as any).__taken.push(e.defaultPrevented));
+  });
+  const rested = await time();
+  await page.keyboard.press('Alt+ArrowLeft');
+  await page.keyboard.press('Alt+ArrowRight');
+  await page.waitForTimeout(700);
+  await expect(root(page)).toHaveAttribute('data-frozen', 'true');
+  expect(await time()).toBe(rested);
+
   await page.keyboard.press('Escape');
   await onLineup();
   await expect(said).toContainText(`1 of ${total} opened`);
@@ -738,6 +764,10 @@ test('a full visit with keys alone: Tab, arrows, Enter and Escape, with the focu
     expect(await focusShows(page), 'focus on a panel').toBe(true);
   }
   await tabReachesAll(page);
+  await panels.nth(1).focus();
+  await page.keyboard.press('Alt+ArrowRight');
+  await expect(panels.nth(1)).toBeFocused();
+  expect(await page.evaluate(() => (window as any).__taken), 'Alt and an arrow were taken').toEqual([false, false, false]);
   // Off the panels, an arrow leads back to the first unopened one.
   await tabTo(page, page.getByRole('button', { name: 'Pick one for me' }));
   await page.keyboard.press('ArrowRight');
