@@ -219,9 +219,9 @@ test('the poster and its running film trade places at most twice a second', asyn
   expectCalm(changes);
 });
 
-test('a key pressed before the picture is ready shows the poster on its flat ground', async ({ page }) => {
-  // A driver that never finishes compiling holds the film in the moment before its first picture.
-  await page.addInitScript(() => {
+/** A driver that never finishes compiling holds the film in the moment before its first picture. */
+const neverCompiles = (page: Page) =>
+  page.addInitScript(() => {
     const gl = WebGL2RenderingContext.prototype;
     const { getExtension, getProgramParameter } = gl;
     gl.getExtension = function (this: WebGL2RenderingContext, name: string) {
@@ -231,6 +231,9 @@ test('a key pressed before the picture is ready shows the poster on its flat gro
       return what === 0x91b1 ? false : getProgramParameter.call(this, program, what);
     };
   });
+
+test('a key pressed before the picture is ready shows the poster on its flat ground', async ({ page }) => {
+  await neverCompiles(page);
   await page.goto('/');
   await page.getByRole('button', { name: 'Turn the light on' }).click();
   await page.keyboard.press('Space');
@@ -814,6 +817,15 @@ test('on an upright screen Up and Down walk the four rows, and a shorter row end
     await page.keyboard.press(key);
     await expect(panels.nth(index)).toBeFocused();
   }
+});
+
+test('with less motion, a picture that never compiles gives way to the finished one', async ({ page }) => {
+  await neverCompiles(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await onPoster(page);
+  await expect(page.locator('.picture')).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('.picture')).toHaveAttribute('src', new RegExp(`${filmScenes[0].object}-poster\\.[^/]*webp$`));
 });
 
 test('with less motion the visit goes straight to still posters, and nothing moves', async ({ page }) => {

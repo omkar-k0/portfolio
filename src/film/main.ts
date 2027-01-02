@@ -572,7 +572,7 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
     const state = renderer.prepare(object);
     if (state === 'failed') return toPictures();
     if (state === 'compiling') {
-      compiling = view === 'dark' || waiting ? compiling || now : 0;
+      compiling = view === 'dark' || waiting || canvas.hidden ? compiling || now : 0;
       if (compiling && now - compiling > COMPILE_LIMIT_MS) toPictures();
       return;
     }
