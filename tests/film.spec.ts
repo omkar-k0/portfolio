@@ -803,6 +803,19 @@ test('a full visit with keys alone: Tab, arrows, Enter and Escape, with the focu
   await expect(heading).toHaveText('Something is hiding in the dark.');
 });
 
+test('on an upright screen Up and Down walk the four rows, and a shorter row ends where it does', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openFirst(page);
+  await page.keyboard.press('Escape');
+  const panels = page.locator('.panels button');
+  await expect(panels.nth(1)).toBeFocused();
+  // Rows of 4, 3, 4 and 3.
+  for (const [key, index] of [['ArrowDown', 5], ['ArrowDown', 8], ['ArrowUp', 5], ['ArrowUp', 1], ['ArrowRight', 2], ['ArrowRight', 3], ['ArrowDown', 6]] as const) {
+    await page.keyboard.press(key);
+    await expect(panels.nth(index)).toBeFocused();
+  }
+});
+
 test('with less motion the visit goes straight to still posters, and nothing moves', async ({ page }) => {
   test.setTimeout(240_000);
   const total = caseStudies.length;
