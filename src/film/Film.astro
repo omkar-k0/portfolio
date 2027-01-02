@@ -4,7 +4,7 @@
 import '@fontsource/ibm-plex-sans/400.css';
 import './film.css';
 import Analytics from '@vercel/analytics/astro';
-import { SITE } from '../config';
+import { SITE, LINKS, CV, mailto } from '../config';
 import { filmScenes } from '../data/film';
 
 // Stills exist only for drawn objects; a project without one gets a bare panel.
@@ -46,6 +46,7 @@ const canonical = new URL('/', Astro.site);
         <div class="shade" aria-hidden="true"></div>
         <div class="panels" role="group" aria-label={`${scenes.length} projects`} hidden></div>
         <div class="fly" aria-hidden="true" hidden></div>
+        <div class="reel" aria-hidden="true" hidden></div>
         <p class="cap" aria-hidden="true"></p>
         <i class="mat top" aria-hidden="true"></i><i class="mat bottom" aria-hidden="true"></i>
         <div class="pan">
@@ -59,12 +60,30 @@ const canonical = new URL('/', Astro.site);
             <p class="line"></p>
             <p class="sub"></p>
             <p class="src"></p>
-            <div class="acts"><button type="button" class="main" id="back">Back to the line-up</button><a>Case study</a></div>
+            <div class="acts"><button type="button" class="main" id="back">Back to the line-up</button><button type="button" class="main" id="finish" hidden>One more thing</button><a>Case study</a></div>
           </div>
           <div class="say hub" hidden>
             <h1></h1>
             <p class="sub"></p>
-            <div class="acts"><button type="button" id="pick">Pick one for me</button></div>
+            <div class="acts"><button type="button" id="pick">Pick one for me</button><button type="button" class="main" id="more" hidden>One more thing</button></div>
+          </div>
+          <div class="say finale" hidden>
+            <h1 tabindex="-1">{SITE.name}</h1>
+            <p class="line">I find what is hiding.</p>
+            <p class="sub">I build AI systems that know when they are unsure, and I want a 20-&#8288;hour working student role. You stayed <span class="stay"></span> and opened all&nbsp;{scenes.length}. Now say hello.</p>
+            <!-- The ending's links, kept out of the page until the ending: the film shows no contact link before it. -->
+            <template id="ways">
+              <div class="acts">
+                <a class="main" href={mailto()}>Email me</a>
+                <a href={CV.href}>CV</a>
+                <a href={LINKS.github}>GitHub</a>
+                <span class="brk" aria-hidden="true"></span>
+                <a class="link" href="/about/">About</a>
+                <a class="link" href="/hiring/">Hiring</a>
+                <a class="link" href="/notes/">Notes</a>
+                <button type="button" class="link" id="again">Start again</button>
+              </div>
+            </template>
           </div>
           <div class="foot">
             <span class="tally" hidden><span class="ticks" aria-hidden="true">{scenes.map(() => <i />)}</span><span class="count"></span></span>

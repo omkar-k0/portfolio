@@ -1,9 +1,11 @@
-// Words, controls and the hand: runs the dark opening, the scenes and the line-up on the server-rendered page.
+// Words, controls and the hand: runs the dark opening, the scenes, the line-up and the ending on the server-rendered page.
 // data-shot, data-frozen, data-time and data-object on the root say what is on screen; styles and browser tests read them.
 import { createRenderer, type Renderer, type SceneObject, type Shot } from './renderer';
 import { Scene } from './sequence';
 import { OBJECTS } from './objects';
 import { showLineup, type PanelScene } from './lineup';
+import { forgetProgress, loadProgress, saveProgress, storageReadable } from './progress';
+import { showReel } from './ending';
 import { INKS } from './inks';
 
 // Seconds the torch has to rest on the object, and the light stays on, before the cuts start.
@@ -39,6 +41,8 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
   const panels = $('.panels');
   const fly = $('.fly');
   const tally = $('.tally');
+  const finale = $('.finale');
+  const reel = $('.reel');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const objectOf = (i: number): SceneObject | undefined => OBJECTS.get(scenes[i].object ?? '');
@@ -47,11 +51,19 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
 
   // Without WebGL the same words and buttons work on flat ground.
   const renderer: Renderer | null = createRenderer(canvas);
-  let view: 'dark' | 'scene' | 'lineup' = 'dark';
+  let view: 'dark' | 'scene' | 'lineup' | 'end' = 'dark';
   let scene = new Scene(hidden.stop);
   /** The project on screen, by its place in the line-up. */
   let current = 0;
+  const saved = loadProgress();
+  /** Projects opened in this tab, by their place in the line-up. */
   const seen = new Set<number>();
+  for (const slug of saved?.opened ?? []) {
+    const index = scenes.findIndex((s) => s.slug === slug);
+    if (index >= 0) seen.add(index);
+  }
+  /** When the visit began, by the wall clock so that it survives a Case study; 0 until the first move. */
+  let started = saved?.started ?? 0;
   /** True from the moment the scene is asked for until its shader can draw the first cut. */
   let waiting = false;
   /** The first cut waits for this, so the line-up is not gone the moment it arrived. */
@@ -59,7 +71,8 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
   let lineupAt = 0;
   let stirred = 0;
   let warmedAt = 0;
-  const unwarmed = scenes.flatMap((_, i) => objectOf(i) ?? []).slice(1);
+  // The opening compiles the first object itself; a visitor who comes back skips the opening.
+  const unwarmed = scenes.flatMap((_, i) => objectOf(i) ?? []).slice(seen.size ? 0 : 1);
   let dirty = true;
   let keyboard = false;
   // The canvas is opaque, so it stays out of sight until it can draw and the ground shows.
@@ -204,6 +217,8 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
     view = 'scene';
     current = index;
     seen.add(index);
+    started ||= Date.now();
+    saveProgress({ opened: [...seen].map((i) => scenes[i].slug), started });
     const { name, headline, story, source, href, tone } = scenes[index];
     const object = objectOf(index);
     scene = new Scene(object?.stop ?? 0);
@@ -213,6 +228,9 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
     write('.sub', story);
     write('.src', story && source ? `Source: ${source}` : '');
     study.href = href;
+    // After the last project, the way on is the ending rather than the line-up.
+    $('#back').hidden = seen.size === scenes.length;
+    $('#finish').hidden = seen.size < scenes.length;
     count();
     notBefore = 0;
     if (panel) {
@@ -243,6 +261,7 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
       : left ? 'You know what to do.'
       : 'Pick one to see it again.';
     $('#pick').hidden = !left;
+    $('#more').hidden = !!left;
     count();
     root.dataset.frozen = 'false';
     delete root.dataset.object;
@@ -250,6 +269,28 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
     fitPanels();
     $('.sr').textContent = [...hub.querySelectorAll('h1, .sub')].map((e) => e.textContent).join(' ');
     if (keyboard) (panels.querySelector<HTMLElement>('button:not(.seen)') ?? panels.querySelector('button'))!.focus({ preventScroll: true });
+  };
+
+  // The red field leaves room for two lanes of posters above the words.
+  const fitReel = () => reel.style.setProperty('--lane', `${Math.max(70, ($('.pan').offsetTop + 48) / 2 - 8)}px`);
+
+  const ending = () => {
+    view = 'end';
+    const seconds = Math.round((Date.now() - started) / 1000);
+    finale.querySelector('.stay')!.textContent = seconds < 100 ? `${seconds} seconds` : `${Math.round(seconds / 60)} minutes`;
+    panels.hidden = true;
+    hub.hidden = true;
+    poster.hidden = true;
+    canvas.hidden = true;
+    finale.hidden = false;
+    reel.hidden = false;
+    showReel(reel, scenes);
+    root.dataset.frozen = 'false';
+    delete root.dataset.object;
+    show('end');
+    fitReel();
+    $('.sr').textContent = [...finale.querySelectorAll('h1, .line, .sub')].map((e) => e.textContent).join(' ');
+    if (keyboard) finale.querySelector('h1')!.focus({ preventScroll: true });
   };
 
   const drawDark = (r: Renderer) => {
@@ -375,7 +416,7 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
     last = now;
     if (!renderer) return;
     warmNext(renderer, now);
-    if (view === 'lineup' || held) return;
+    if (view === 'lineup' || view === 'end' || held) return;
     const object = view === 'dark' ? hidden : objectOf(current);
     if (!object) return;
     const state = renderer.prepare(object);
@@ -404,6 +445,7 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
       pointer.sy = y;
     }
     pointer.used = true;
+    started ||= Date.now();
   };
 
   let press: ReturnType<typeof setTimeout>;
@@ -433,6 +475,18 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
     });
   onPress($('#light'), () => open(0));
   onPress($('#back'), () => whenCalm(lineup));
+  // The ending's links join the page only now.
+  const toEnding = () => whenCalm(() => {
+    const ways = $<HTMLTemplateElement>('.finale template').content.cloneNode(true) as DocumentFragment;
+    onPress(ways.querySelector<HTMLElement>('#again')!, () => {
+      forgetProgress();
+      location.reload();
+    });
+    finale.append(ways);
+    ending();
+  });
+  onPress($('#finish'), toEnding);
+  onPress($('#more'), toEnding);
   onPress($('#pick'), () => {
     const index = scenes.findIndex((_, i) => !seen.has(i));
     open(index, panels.querySelector<HTMLElement>(`[data-index="${index}"]`)!);
@@ -465,12 +519,31 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
     dirty = true;
     if (!poster.hidden) fitTitle();
     if (view === 'lineup') fitPanels();
+    if (view === 'end') fitReel();
+  });
+
+  // A page the browser kept whole holds the progress of when it was left, and its next save would overwrite what
+  // was saved since; loading it anew reads that. With storage blocked only the page itself remembers.
+  addEventListener('pageshow', (e) => {
+    if (!e.persisted) return;
+    if (storageReadable()) return location.reload();
+    if (view !== 'scene') return;
+    land();
+    cap.textContent = '';
+    lineup();
   });
 
   // The object hides somewhere in the right half, clear of the words.
   const r = Math.random();
   spot[0] = (sheet.clientWidth / sheet.clientHeight) * (0.28 + 0.3 * r);
   spot[1] = 0.02 + 0.16 * ((r * 7) % 1);
-  show('dark');
+  if (seen.size) {
+    opening.hidden = true;
+    lineup();
+    // The words under the panels change height when their typeface arrives.
+    void document.fonts.ready.then(() => view === 'lineup' && fitPanels());
+  } else {
+    show('dark');
+  }
   requestAnimationFrame(loop);
 }
