@@ -185,6 +185,8 @@ h1:focus-visible { outline: 0; box-shadow: none; }
   .foot { margin-top: 2px; }
   .film[data-shot='poster'] .try { display: none; }
   .poster { width: 47cqw; }
+  /* the object stands just right of the middle: the name's slab may reach it, the words stop short */
+  .poster .sub { max-width: 44cqw; }
   .film .poster h1 { margin-bottom: 12px; }
   .poster .src { font-size: 12px; margin-top: 6px; }
   .film[data-shot='lineup'] .pan { padding-top: 8px; }

@@ -91,6 +91,20 @@ test.describe('by touch, on an upright phone', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(SITE.name);
     await expect(page.getByRole('link', { name: 'Email me' })).toBeVisible();
   });
+
+  test('skipping while the picked panel still covers the screen gets a full-size poster', async ({ page }) => {
+    await page.goto('/');
+    await button(page, 'Turn the light on').tap();
+    await page.keyboard.press('Space');
+    await onPoster(page);
+    await button(page, 'Back to the line-up').tap();
+    await button(page, 'Pick one for me').tap();
+    await page.keyboard.press('Space');
+    await onPoster(page);
+    const canvas = page.locator('.stage canvas');
+    await expect(canvas).toBeVisible();
+    await expect.poll(() => canvas.evaluate((c: HTMLCanvasElement) => c.width - c.clientWidth)).toBeGreaterThanOrEqual(0);
+  });
 });
 
 /**
@@ -305,13 +319,18 @@ test('a low wide window keeps both lanes of the ending above the words', async (
   await page.goto('/');
   await button(page, 'One more thing').click();
   await expect(page.locator('.lane')).toHaveCount(2);
-  // Two lanes show, so each takes half of what the words leave.
-  const { lanes, half } = await page.evaluate(() => ({
-    lanes: [...document.querySelectorAll<HTMLElement>('.lane i:first-child')].map((i) => i.offsetHeight),
-    half: Math.max(70, (document.querySelector<HTMLElement>('.pan')!.offsetTop + 48) / 2 - 8),
-  }));
-  expect(lanes).toHaveLength(2);
-  for (const lane of lanes) expect(Math.abs(lane - half)).toBeLessThanOrEqual(1);
+  for (const lane of await page.locator('.lane').all()) await expect(lane).toBeVisible();
+  // Measured on the second lane's pictures that stand over the name, slant and all.
+  const below = await page.evaluate(() => {
+    const name = document.querySelector('.finale h1')!.getBoundingClientRect();
+    const over = [...document.querySelectorAll('.lane + .lane i')]
+      .map((i) => i.getBoundingClientRect())
+      .filter((i) => i.right > name.left && i.left < name.right);
+    // How much of its height a picture has below the top of the name, at worst.
+    return over.length ? Math.max(...over.map((i) => (i.bottom - name.top) / i.height)) : NaN;
+  });
+  // Its foot fades into the words' field, behind the name.
+  expect(below, 'more than a third of every picture in the second lane stands clear above the name').toBeLessThan(2 / 3);
 });
 
 test('a slow device lowers the picture quality first, then switches to pictures', async ({ page }) => {
@@ -349,7 +368,8 @@ test('everything a full visit loads is at most 3 MB', async ({ page }) => {
   test.setTimeout(240_000);
   const sizes = new Map<string, Promise<number | Error>>();
   // A file that cannot be read fails the test: counting it as nothing would undercount the visit.
-  page.on('response', (r) => sizes.set(r.url(), r.body().then((b) => b.length, (error) => new Error(`${r.url()}: ${error}`))));
+  // The host adds its own scripts under /_vercel/; a local build answers 404 for them, and Chrome may keep no body.
+  page.on('response', (r) => r.url().includes('/_vercel/') || sizes.set(r.url(), r.body().then((b) => b.length, (error) => new Error(`${r.url()}: ${error}`))));
   await page.goto('/');
   await button(page, 'Turn the light on').click();
   await page.keyboard.press('Space');

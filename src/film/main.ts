@@ -374,6 +374,8 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
 
   const drawDark = (r: Renderer) => {
     const [angle, height, distance, focal] = hidden.wide;
+    // A hidden canvas has no size to draw at.
+    canvas.hidden = false;
     r.draw(hidden, {
       time: hidden.stop - 0.75,
       camera: [angle + 0.1, height, distance, focal],
@@ -412,6 +414,7 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
       // Nothing shows under the words' own ground.
       if (narrow && scene.shot === 3) clip = Math.min(1, (wordsAt + 4) / height);
     }
+    canvas.hidden = false;
     r.draw(object, { time: scene.time, camera, zoom, offset: off, clip, scale: SCALES[step], freeze: scene.freeze, inks: INKS[scenes[current].tone] });
     root.dataset.object = object.id;
     root.dataset.time = scene.time.toFixed(3);
@@ -555,8 +558,6 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
     compiling = 0;
     if (view === 'dark') tickDark(renderer, dt, now);
     else tickScene(renderer, object, dt, now);
-    // Unhidden only once it holds this object, so not while a picked panel is still covering the wait.
-    if (!(view === 'scene' && waiting)) canvas.hidden = false;
   };
 
   const place = (e: PointerEvent) => {
