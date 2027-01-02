@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { work } from '../src/data/projects';
 
 // The Wireless Trackpad section: the website presents the iPhone trackpad app and links its public repository.
-// Run against the production build: npm run build && npm test
+// Run against the production build: npm test
 
 const REPO = 'https://github.com/omkar-k0/wireless-trackpad';
 const PAGE = '/work/wireless-trackpad/';

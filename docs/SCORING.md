@@ -94,7 +94,7 @@ Reader: someone with no technical background (recruiter, investor). The case stu
 
 ## 9. First visual impression (added 25 Nov 2026)
 
-Reader: a Screener (see GLOSSARY.md), who judges the site in seconds by Colour, Imagery and clarity. Checks 1–5 are automated in `tests/visuals.spec.ts` (`npm run build && npm test`).
+Reader: a Screener (see GLOSSARY.md), who judges the site in seconds by Colour, Imagery and clarity. Checks 1–5 are automated in `tests/visuals.spec.ts` (`npm test`).
 
 1. The first screen contains Imagery (a picture, not only text) at 1440 × 900 and 390 × 844.
 2. Each Project kind has one consistent colour on the home page, the work index and the case studies (Product petrol, Open source moss, Research clay, Tool grey).
