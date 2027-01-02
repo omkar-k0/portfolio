@@ -4,7 +4,7 @@ import { filmScenes } from '../src/data/film';
 import { LINKS, SITE } from '../src/config';
 
 // The film's dark opening (spec #28, ticket #29), its line-up and scenes (ticket #30), and its stories, saved
-// progress and ending (ticket #31).
+// progress and ending (ticket #31), and its sound (ticket #32).
 // Runs on the build made with FILM=on.
 
 const root = (page: Page) => page.locator('.film');
@@ -552,7 +552,7 @@ test('the privacy page says what the tab keeps and names the typefaces', async (
  */
 async function listen(page: Page) {
   await page.addInitScript(() => {
-    const heard = { contexts: 0, peak: 0, level: async () => ((heard.peak = 0), await new Promise((done) => setTimeout(done, 400)), heard.peak) };
+    const heard = { contexts: 0, peak: 0, level: async () => ((heard.peak = 0), await new Promise((done) => setTimeout(done, 400)), heard.peak), now: () => 0 };
     (window as any).__heard = heard;
     const taps = new WeakMap<BaseAudioContext, AudioNode>();
     const connect = AudioNode.prototype.connect as (this: AudioNode, to: any) => any;
@@ -563,6 +563,8 @@ async function listen(page: Page) {
       }
     };
     AudioNode.prototype.connect = function (this: AudioNode, to: any) {
+      // What the film's volume control feeds, for a test to put its own steady tone through that control.
+      if (to instanceof DynamicsCompressorNode) (window as any).__volume = this;
       if (to !== this.context.destination) return connect.call(this, to);
       let tap = taps.get(this.context);
       if (!tap) {
@@ -571,6 +573,12 @@ async function listen(page: Page) {
           for (const v of e.inputBuffer.getChannelData(0)) heard.peak = Math.max(heard.peak, Math.abs(v));
         };
         connect.call(meter, to);
+        // Holds the latest 21 ms, for a look at one moment.
+        const scope = this.context.createAnalyser();
+        scope.fftSize = 1024;
+        connect.call(this, scope);
+        const latest = new Float32Array(scope.fftSize);
+        heard.now = () => (scope.getFloatTimeDomainData(latest), Math.max(...latest.map(Math.abs)));
         taps.set(this.context, (tap = meter));
       }
       connect.call(this, to);
@@ -620,21 +628,34 @@ test('leaving for another page fades the sound out, and the next visit starts wi
   await openFirst(page);
   await soundButton(page).click();
   await expect.poll(() => level(page)).toBeGreaterThan(0.01);
+  // A steady tone beside the beat, whose gaps would pass for a fade.
+  await page.evaluate(() => {
+    const volume = (window as any).__volume as AudioNode;
+    const tone = volume.context.createOscillator();
+    tone.connect(volume);
+    tone.start();
+  });
+  // A slow next page keeps this one alive past the fade.
+  await page.route('**/work/faultline/', (route) => setTimeout(() => void route.continue(), 1000));
   // Noted in the page, which is gone too soon to ask from here, and read on the next one.
   await page.evaluate(() => {
     let clicked = 0;
     let label = '';
+    let loudest = 0;
     addEventListener('click', () => {
       clicked = performance.now();
       label = document.querySelector('#sound')!.textContent!;
+      // After the fade has ended and before the audio is suspended.
+      for (const ms of [250, 265, 280]) setTimeout(() => (loudest = Math.max(loudest, (window as any).__heard.now())), ms);
     });
-    addEventListener('pagehide', () => localStorage.setItem('left', JSON.stringify({ label, ms: performance.now() - clicked })));
+    addEventListener('pagehide', () => localStorage.setItem('left', JSON.stringify({ label, loudest, ms: performance.now() - clicked })));
   });
   await page.getByRole('link', { name: 'Case study' }).click();
   await expect(page).toHaveURL(/\/work\/faultline\/$/);
   const left = JSON.parse(await page.evaluate(() => localStorage.getItem('left')!));
   await page.evaluate(() => localStorage.removeItem('left'));
   expect(left.label).toBe('Sound is off');
+  expect(left.loudest, 'the sound was still playing as the page left').toBeLessThan(0.001);
   expect(left.ms, 'the page left before the fade could end').toBeGreaterThanOrEqual(180);
   await page.goBack();
   await expect(soundButton(page)).toHaveText('Sound is off');

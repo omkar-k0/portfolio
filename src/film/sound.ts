@@ -13,7 +13,7 @@ const FADE_OUT = 0.2;
 interface Rig {
   ctx: AudioContext;
   out: GainNode;
-  /** The loop goes through this, which keeps it under the clicks. */
+  /** The loop goes through this, which opens while the film runs and closes on a poster and in the dark. */
   band: BiquadFilterNode;
   noise: AudioBuffer;
 }
@@ -29,7 +29,6 @@ function build(): Rig {
   limiter.threshold.value = -16;
   limiter.ratio.value = 10;
   band.type = 'lowpass';
-  band.frequency.value = 700;
   out.gain.value = 0;
   band.connect(out);
   out.connect(limiter).connect(ctx.destination);
@@ -106,6 +105,16 @@ export function createSound(root: HTMLElement, button: HTMLButtonElement, announ
 
   const playing = () => on && !document.hidden;
 
+  /** Sets the loop's filter by what is on screen, as the root says it. */
+  const tune = () => {
+    if (!rig) return;
+    const { shot = '', frozen } = root.dataset;
+    const running = shot.startsWith('cut') || shot === 'end' || (shot === 'poster' && frozen === 'false');
+    const hz = running ? 9000 : shot === 'dark' || shot === 'found' ? 420 : 900;
+    rig.band.frequency.setTargetAtTime(hz, rig.ctx.currentTime, 0.08);
+  };
+  new MutationObserver(tune).observe(root, { attributeFilter: ['data-shot', 'data-frozen'] });
+
   /** Starts or stops the audio to match the button and the tab. */
   const apply = () => {
     clearInterval(loop);
@@ -131,6 +140,7 @@ export function createSound(root: HTMLElement, button: HTMLButtonElement, announ
     button.textContent = on ? 'Sound is on' : 'Sound is off';
     // The first press makes the audio: a browser allows none before one, and the film makes none.
     if (on) rig ??= build();
+    tune();
     apply();
   };
 
