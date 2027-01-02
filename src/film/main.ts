@@ -6,6 +6,7 @@ import { OBJECTS } from './objects';
 import { showLineup, type PanelScene } from './lineup';
 import { forgetProgress, loadProgress, saveProgress, storageReadable } from './progress';
 import { showReel } from './ending';
+import { createSound } from './sound';
 import { INKS } from './inks';
 
 // Seconds the torch has to rest on the object, and the light stays on, before the cuts start.
@@ -44,6 +45,7 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
   const finale = $('.finale');
   const reel = $('.reel');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const sound = createSound(root, $<HTMLButtonElement>('#sound'), (words) => ($('.sr').textContent = words));
 
   const objectOf = (i: number): SceneObject | undefined => OBJECTS.get(scenes[i].object ?? '');
   // The opening hides the first project's object.
@@ -197,6 +199,7 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
     opening.hidden = true;
     poster.hidden = false;
     show('poster');
+    sound.click();
     fitTitle();
     // The name may be measured before its typeface has arrived.
     void document.fonts.ready.then(fitTitle);
@@ -288,6 +291,7 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
     root.dataset.frozen = 'false';
     delete root.dataset.object;
     show('end');
+    sound.chord();
     fitReel();
     $('.sr').textContent = [...finale.querySelectorAll('h1, .line, .sub')].map((e) => e.textContent).join(' ');
     if (keyboard) finale.querySelector('h1')!.focus({ preventScroll: true });
@@ -395,6 +399,7 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
       if (frozen !== root.dataset.frozen) {
         noteChange();
         root.dataset.frozen = frozen;
+        if (frozen === 'true') sound.click();
       }
       if (!dirty) return;
       dirty = false;

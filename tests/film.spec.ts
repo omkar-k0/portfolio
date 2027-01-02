@@ -545,3 +545,98 @@ test('the privacy page says what the tab keeps and names the typefaces', async (
   await expect(page.locator('.legal')).toContainText('sessionStorage, Schlüssel „film“');
   await expect(page.locator('.legal')).toContainText('IBM Plex, Shrikhand und Barlow Condensed');
 });
+
+/**
+ * Listens to what the page sends to the speakers, and counts the audio it makes. `level()` is the loudest sample
+ * of the next 0.4 seconds, 0 when nothing plays.
+ */
+async function listen(page: Page) {
+  await page.addInitScript(() => {
+    const heard = { contexts: 0, peak: 0, level: async () => ((heard.peak = 0), await new Promise((done) => setTimeout(done, 400)), heard.peak) };
+    (window as any).__heard = heard;
+    const taps = new WeakMap<BaseAudioContext, AudioNode>();
+    const connect = AudioNode.prototype.connect as (this: AudioNode, to: any) => any;
+    window.AudioContext = class extends AudioContext {
+      constructor() {
+        super();
+        heard.contexts++;
+      }
+    };
+    AudioNode.prototype.connect = function (this: AudioNode, to: any) {
+      if (to !== this.context.destination) return connect.call(this, to);
+      let tap = taps.get(this.context);
+      if (!tap) {
+        const meter = this.context.createScriptProcessor(1024, 1, 1);
+        meter.onaudioprocess = (e) => {
+          for (const v of e.inputBuffer.getChannelData(0)) heard.peak = Math.max(heard.peak, Math.abs(v));
+        };
+        connect.call(meter, to);
+        taps.set(this.context, (tap = meter));
+      }
+      connect.call(this, to);
+      return connect.call(this, tap);
+    } as typeof AudioNode.prototype.connect;
+  });
+}
+const level = (page: Page) => page.evaluate(() => (window as any).__heard.level() as Promise<number>);
+const contexts = (page: Page) => page.evaluate(() => (window as any).__heard.contexts as number);
+const hide = (page: Page, hidden: boolean) =>
+  page.evaluate((hidden) => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, hidden);
+const soundButton = (page: Page) => page.getByRole('button', { name: /^Sound is/ });
+
+test('no audio starts before the press, and the button says and announces its state', async ({ page }) => {
+  await listen(page);
+  await openFirst(page);
+  await expect(soundButton(page)).toHaveText('Sound is off');
+  expect(await contexts(page)).toBe(0);
+  await soundButton(page).click();
+  await expect(soundButton(page)).toHaveText('Sound is on');
+  await expect(page.locator('[aria-live]')).toHaveText('Sound is on');
+  await expect.poll(() => level(page)).toBeGreaterThan(0.01);
+  await soundButton(page).press('Enter');
+  await expect(soundButton(page)).toHaveText('Sound is off');
+  await expect(page.locator('[aria-live]')).toHaveText('Sound is off');
+  await page.waitForTimeout(500);
+  expect(await level(page)).toBe(0);
+});
+
+test('a hidden tab is silent, and the sound returns with the tab', async ({ page }) => {
+  await listen(page);
+  await page.goto('/');
+  await soundButton(page).click();
+  await expect.poll(() => level(page)).toBeGreaterThan(0.01);
+  await hide(page, true);
+  await page.waitForTimeout(500);
+  expect(await level(page)).toBe(0);
+  await hide(page, false);
+  await expect.poll(() => level(page)).toBeGreaterThan(0.01);
+});
+
+test('leaving for another page fades the sound out, and the next visit starts with it off', async ({ page }) => {
+  await listen(page);
+  await openFirst(page);
+  await soundButton(page).click();
+  await expect.poll(() => level(page)).toBeGreaterThan(0.01);
+  // Noted in the page, which is gone too soon to ask from here, and read on the next one.
+  await page.evaluate(() => {
+    let clicked = 0;
+    let label = '';
+    addEventListener('click', () => {
+      clicked = performance.now();
+      label = document.querySelector('#sound')!.textContent!;
+    });
+    addEventListener('pagehide', () => localStorage.setItem('left', JSON.stringify({ label, ms: performance.now() - clicked })));
+  });
+  await page.getByRole('link', { name: 'Case study' }).click();
+  await expect(page).toHaveURL(/\/work\/faultline\/$/);
+  const left = JSON.parse(await page.evaluate(() => localStorage.getItem('left')!));
+  await page.evaluate(() => localStorage.removeItem('left'));
+  expect(left.label).toBe('Sound is off');
+  expect(left.ms, 'the page left before the fade could end').toBeGreaterThanOrEqual(180);
+  await page.goBack();
+  await expect(soundButton(page)).toHaveText('Sound is off');
+  expect(await page.evaluate(() => [localStorage.length, Object.keys(sessionStorage)])).toEqual([0, ['film']]);
+});
