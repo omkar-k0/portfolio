@@ -30,6 +30,10 @@ export interface View {
   inks: Inks;
   /** 0 is the lit film, 1 is the printed poster. */
   freeze?: number;
+  /** Share of the usual resolution for the running film, lowered on a slow device. */
+  scale?: number;
+  /** Share of the canvas's height, from the top, that shows; the rest is under the words and not drawn. */
+  clip?: number;
   /** Darkness outside the torch, 0 to 1, and the torch's centre in clip space. */
   torch?: { darkness: number; at: [number, number] };
 }
@@ -180,7 +184,7 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer | null {
       warmed.add(object.id);
       const { program, at } = compile(object);
       const freeze = view.freeze ?? 0;
-      const ratio = Math.min(devicePixelRatio || 1, MAX_PIXEL_RATIO) * (freeze === 1 ? 1 : QUALITY);
+      const ratio = Math.min(devicePixelRatio || 1, MAX_PIXEL_RATIO) * (freeze === 1 ? 1 : QUALITY * (view.scale ?? 1));
       const w = Math.max(2, Math.round(canvas.clientWidth * ratio));
       const h = Math.max(2, Math.round(canvas.clientHeight * ratio));
       if (canvas.width !== w || canvas.height !== h) {
@@ -204,7 +208,14 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer | null {
       gl.uniform3fv(at.acc!, rgb(view.inks.ground));
       gl.uniform3fv(at.ink!, rgb(view.inks.shadow));
       gl.uniform3fv(at.pap!, rgb(view.inks.paper));
+      const shown = Math.ceil(h * (view.clip ?? 1));
+      if (shown < h) {
+        gl.enable(gl.SCISSOR_TEST);
+        gl.scissor(0, h - shown, w, shown);
+      }
       gl.drawArrays(gl.TRIANGLES, 0, 3);
+      // A warming draw is outside this rectangle.
+      gl.disable(gl.SCISSOR_TEST);
     },
   };
 }

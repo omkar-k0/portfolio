@@ -1,5 +1,6 @@
 // Words, controls and the hand: runs the dark opening, the scenes, the line-up and the ending on the server-rendered page.
 // data-shot, data-frozen, data-time and data-object on the root say what is on screen; styles and browser tests read them.
+// data-pictures says the device gets finished pictures: it has no WebGL 2, or it is too slow for it.
 import { createRenderer, type Renderer, type SceneObject, type Shot } from './renderer';
 import { Scene } from './sequence';
 import { OBJECTS } from './objects';
@@ -24,6 +25,17 @@ const CALM_MS = 1050;
 // Objects are warmed one at a time, and only once the hand has rested this long.
 const WARM_REST_MS = 900;
 const WARM_GAP_MS = 60;
+// Narrower than this, width to height, is an upright phone: the object on top, the words below (film.css).
+const UPRIGHT = 0.86;
+// Resolution steps of the moving picture. A device averaging over SLOW_MS between drawn frames takes the next step
+// down; one still over TOO_SLOW_MS at the last step gets the pictures.
+const SCALES = [1, 0.8, 0.64, 0.52];
+const SLOW_MS = 24;
+const TOO_SLOW_MS = 40;
+// A visitor left waiting this long for a first picture gets the finished one.
+const COMPILE_LIMIT_MS = 10_000;
+// A finger that travels this far is dragging, not holding.
+const HOLD_SLOP_PX = 8;
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const ease = (t: number) => 1 - (1 - t) ** 3;
@@ -33,6 +45,9 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
   const sheet = $('.sheet');
   const stage = $('.stage');
   const canvas = $<HTMLCanvasElement>('canvas');
+  const picture = $<HTMLImageElement>('.picture');
+  const pan = $('.pan');
+  const upright = () => sheet.clientWidth / sheet.clientHeight < UPRIGHT;
   const cap = $('.cap');
   const opening = $('.opening');
   const poster = $('.poster');
@@ -51,8 +66,18 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
   // The opening hides the first project's object.
   const hidden = objectOf(0)!;
 
-  // Without WebGL the same words and buttons work on flat ground.
-  const renderer: Renderer | null = createRenderer(canvas);
+  // Null once the device gets pictures.
+  let renderer: Renderer | null = createRenderer(canvas);
+  /** The step in SCALES, and the running average of the time between drawn frames. */
+  let step = 0;
+  let average = 16;
+  let averaged = 0;
+  /** True when the last frame drew the film, so the time until this one says how fast the device is. */
+  let drew = false;
+  /** Since when the visitor has waited for a picture that is still compiling; 0 while not waiting. */
+  let compiling = 0;
+  /** Where the words begin on an upright phone's poster, known before it shows so the third cut can aim there. */
+  let wordsAt = 0;
   let view: 'dark' | 'scene' | 'lineup' | 'end' = 'dark';
   let scene = new Scene(hidden.stop);
   /** The project on screen, by its place in the line-up. */
@@ -108,6 +133,16 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
     if (shot !== 'dark') noteChange();
     root.dataset.shot = shot;
     dirty = true;
+    if (!renderer) paint();
+  };
+
+  /** The finished picture that stands where the canvas would draw. */
+  const paint = () => {
+    const still = view === 'dark' ? scenes[0].still?.lit : view === 'scene' ? scenes[current].still?.poster : undefined;
+    picture.hidden = !still;
+    if (still) picture.src = still;
+    // On an upright phone the picture fills what is above the words, which differ in height.
+    sheet.style.setProperty('--words', `${pan.offsetTop}px`);
   };
 
   const say = (i: number) => {
@@ -139,7 +174,9 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
     // The approved posters give a name two lines, or three when it is long, and leave room for the words under it.
     // The factors are that many lines of slab, in font sizes.
     const slab = title.textContent!.length > 24 ? 3.3 : 2.3;
-    while ((title.offsetHeight > size * slab + 12 || poster.offsetHeight > sheet.clientHeight * 0.8) && size > 32) {
+    // An upright phone keeps the top of the screen for the object.
+    const room = sheet.clientHeight * (upright() ? 0.62 : 0.8);
+    while ((title.offsetHeight > size * slab + 12 || poster.offsetHeight > room) && size > 32) {
       title.style.fontSize = `${(size -= 2)}px`;
     }
   };
@@ -200,9 +237,15 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
     poster.hidden = false;
     show('poster');
     sound.click();
-    fitTitle();
+    const fit = () => {
+      fitTitle();
+      wordsAt = pan.offsetTop;
+      dirty = true;
+      if (!renderer) paint();
+    };
+    fit();
     // The name may be measured before its typeface has arrived.
-    void document.fonts.ready.then(fitTitle);
+    void document.fonts.ready.then(() => view === 'scene' && fit());
     move([{ transform: 'scale(1.06) rotate(.7deg)' }, { transform: 'none' }], 190, 'cubic-bezier(.2,1.4,.4,1)');
     $('.sr').textContent = [...poster.querySelectorAll('h1, .line, .sub')].map((e) => e.textContent).join(' ');
     if (keyboard) title.focus({ preventScroll: true });
@@ -235,6 +278,14 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
     $('#back').hidden = seen.size === scenes.length;
     $('#finish').hidden = seen.size < scenes.length;
     count();
+    // The words' height, measured now with them laid out and never painted, is where the third cut aims.
+    const before = [opening.hidden, hub.hidden, poster.hidden];
+    opening.hidden = hub.hidden = true;
+    poster.hidden = false;
+    fitTitle();
+    wordsAt = sheet.clientHeight - pan.offsetHeight;
+    [opening.hidden, hub.hidden, poster.hidden] = before;
+    compiling = 0;
     notBefore = 0;
     if (panel) {
       // The canvas still holds the last object until this one is drawn.
@@ -247,13 +298,16 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
   };
 
   // The panels fill what the words under them leave.
-  const fitPanels = () => (panels.style.height = `${$('.pan').offsetTop}px`);
+  const fitPanels = () => (panels.style.height = `${pan.offsetTop}px`);
+  /** Whether the line-up on screen was built for an upright phone. */
+  let builtUpright = false;
+  const buildLineup = () => showLineup(panels, scenes, seen, (builtUpright = upright()));
 
   const lineup = () => {
     view = 'lineup';
     lineupAt = performance.now();
     const left = scenes.length - seen.size;
-    showLineup(panels, scenes, seen);
+    buildLineup();
     panels.hidden = false;
     poster.hidden = true;
     hub.hidden = false;
@@ -275,7 +329,11 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
   };
 
   // The red field leaves room for two lanes of posters above the words.
-  const fitReel = () => reel.style.setProperty('--lane', `${Math.max(70, ($('.pan').offsetTop + 48) / 2 - 8)}px`);
+  const fitReel = () => {
+    // A short screen has room for one lane (film.css).
+    const lanes = sheet.clientHeight > 620 ? 2 : 1;
+    reel.style.setProperty('--lane', `${Math.max(70, (pan.offsetTop + 48) / lanes - 8)}px`);
+  };
 
   const ending = () => {
     view = 'end';
@@ -297,6 +355,19 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
     if (keyboard) finale.querySelector('h1')!.focus({ preventScroll: true });
   };
 
+  /** How far an upright phone raises the object to clear words that begin at `top`, in half screen widths. */
+  const raise = (top: number) => (sheet.clientHeight - top) / sheet.clientWidth;
+
+  /** Two random numbers in one, for where on the table the object hides. */
+  const chance = Math.random();
+  /** An upright phone hides it above the words; a wide screen in the right half, clear of them. */
+  const hideObject = () => {
+    const other = (chance * 7) % 1;
+    const narrow = upright();
+    spot[0] = narrow ? (chance - 0.5) * 0.7 : (sheet.clientWidth / sheet.clientHeight) * (0.28 + 0.3 * chance);
+    spot[1] = narrow ? raise(pan.offsetTop) - 0.05 + 0.2 * other : 0.02 + 0.16 * other;
+  };
+
   const drawDark = (r: Renderer) => {
     const [angle, height, distance, focal] = hidden.wide;
     r.draw(hidden, {
@@ -305,6 +376,7 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
       zoom: 0.82,
       offset: spot,
       torch: { darkness: 1 - hunt.lit, at: [pointer.sx * 2 - 1, 1 - pointer.sy * 2] },
+      scale: SCALES[step],
       inks: INKS[scenes[0].tone],
     });
     root.dataset.object = hidden.id;
@@ -314,10 +386,12 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
   const drawScene = (r: Renderer, object: SceneObject) => {
     const width = sheet.clientWidth;
     const height = sheet.clientHeight;
-    const offset: [number, number] = [(width / height) * 0.42, height < 520 ? 0.05 : 0.04];
+    const narrow = upright();
+    const offset: [number, number] = narrow ? [0, raise(wordsAt)] : [(width / height) * 0.42, height < 520 ? 0.05 : 0.04];
     let camera: Shot = object.wide;
-    let zoom = 0.95;
-    let off: [number, number] = [0, 0];
+    let zoom = narrow ? 0.62 : 0.95;
+    let off: [number, number] = [0, narrow ? 0.15 : 0];
+    let clip = 1;
     if (scene.shot < 2) {
       // Each close cut drifts a little, the two in opposite directions.
       const [angle, h, distance, focal] = object.close[scene.shot];
@@ -329,10 +403,12 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
       camera = [angle + (pointer.sx - 0.5) * 0.9 * scene.run, h + (0.5 - pointer.sy) * 0.9 * scene.run, distance, focal];
       // The third cut pulls back onto the poster's framing.
       const push = scene.shot === 2 ? 1 + 0.22 * (1 - ease(scene.progress)) : 1;
-      zoom = clamp((width / height) * 0.53, 0.5, 0.9) * push;
+      zoom = push * (narrow ? clamp((wordsAt / width) * 0.92, 0.45, 0.95) : clamp((width / height) * 0.53, 0.5, 0.9));
       off = offset;
+      // Nothing shows under the words' own ground.
+      if (narrow && scene.shot === 3) clip = Math.min(1, (wordsAt + 4) / height);
     }
-    r.draw(object, { time: scene.time, camera, zoom, offset: off, freeze: scene.freeze, inks: INKS[scenes[current].tone] });
+    r.draw(object, { time: scene.time, camera, zoom, offset: off, clip, scale: SCALES[step], freeze: scene.freeze, inks: INKS[scenes[current].tone] });
     root.dataset.object = object.id;
     root.dataset.time = scene.time.toFixed(3);
   };
@@ -343,7 +419,7 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
       // Until a hand takes over, the torch wanders so the visitor sees what it does.
       const w = now / 1000;
       pointer.x = 0.5 + 0.34 * Math.sin(w * 0.62);
-      pointer.y = 0.42 + 0.16 * Math.sin(w * 0.97);
+      pointer.y = (upright() ? 0.3 : 0.42) + 0.16 * Math.sin(w * 0.97);
     }
     pointer.sx += (pointer.x - pointer.sx) * speed;
     pointer.sy += (pointer.y - pointer.sy) * speed;
@@ -368,6 +444,7 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
     } else {
       hunt.rest = 0;
     }
+    drew = true;
     drawDark(r);
   };
 
@@ -404,7 +481,33 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
       if (!dirty) return;
       dirty = false;
     }
+    drew = true;
     drawScene(r, object);
+  };
+
+  const toPictures = () => {
+    renderer = null;
+    root.dataset.pictures = 'true';
+    canvas.hidden = true;
+    delete root.dataset.object;
+    if (view === 'scene' && (waiting || scene.cutting)) whenCalm(freeze);
+    paint();
+  };
+
+  /** Takes the time since a drawn frame, and lowers the quality on a device that cannot keep up. */
+  const keepPace = (ms: number) => {
+    // The first frames carry one-off work, and one long stall says little about the rest.
+    if (++averaged < 12) return;
+    average += (Math.min(ms, 100) - average) * 0.08;
+    if (step < SCALES.length - 1) {
+      if (average <= SLOW_MS) return;
+      step += 1;
+      average = 16;
+      averaged = 0;
+      dirty = true;
+    } else if (average > TOO_SLOW_MS) {
+      toPictures();
+    }
   };
 
   const warmNext = (r: Renderer, now: number) => {
@@ -417,21 +520,25 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
   let last = performance.now();
   const loop = (now: number) => {
     requestAnimationFrame(loop);
-    const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
+    const ms = now - last;
+    const dt = Math.min(0.05, Math.max(0, ms / 1000));
     last = now;
+    // A gap of a second is a tab that was away.
+    if (drew && ms < 1000 && renderer) keepPace(ms);
+    drew = false;
     if (!renderer) return;
     warmNext(renderer, now);
     if (view === 'lineup' || view === 'end' || held) return;
     const object = view === 'dark' ? hidden : objectOf(current);
     if (!object) return;
     const state = renderer.prepare(object);
-    if (state === 'failed') {
-      // The words and buttons still work on the flat ground.
-      canvas.hidden = true;
-      if (view === 'scene' && (waiting || scene.cutting)) whenCalm(freeze);
+    if (state === 'failed') return toPictures();
+    if (state === 'compiling') {
+      compiling = view === 'dark' || waiting ? compiling || now : 0;
+      if (compiling && now - compiling > COMPILE_LIMIT_MS) toPictures();
       return;
     }
-    if (state === 'compiling') return;
+    compiling = 0;
     if (view === 'dark') tickDark(renderer, dt, now);
     else tickScene(renderer, object, dt, now);
     // Unhidden only once it holds this object, so not while a picked panel is still covering the wait.
@@ -454,19 +561,38 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
   };
 
   let press: ReturnType<typeof setTimeout>;
-  stage.addEventListener('pointermove', place);
+  /** Where a finger that is down last settled; null for a mouse, which runs the film without being pressed. */
+  let finger: { x: number; y: number } | null = null;
+  const armHold = () => {
+    clearTimeout(press);
+    press = setTimeout(() => (pointer.holding = true), HOLD_AFTER_MS);
+  };
+  stage.addEventListener('pointermove', (e) => {
+    place(e);
+    // Dragging runs the film; only a finger that rests rewinds it.
+    if (!finger || Math.hypot(e.clientX - finger.x, e.clientY - finger.y) < HOLD_SLOP_PX) return;
+    finger = { x: e.clientX, y: e.clientY };
+    pointer.holding = false;
+    if (view === 'scene') armHold();
+  });
+  // A long press is the film's rewind, not the browser's menu.
+  stage.addEventListener('contextmenu', (e) => e.preventDefault());
   stage.addEventListener('pointerdown', (e) => {
     keyboard = false;
     if (view === 'scene' && (waiting || scene.cutting)) return whenCalm(freeze);
+    // A picture has no torch to hunt with, so a press on the dark turns the light on.
+    if (!renderer) return view === 'dark' ? open(0) : undefined;
     stage.setPointerCapture(e.pointerId);
     place(e);
-    if (view === 'scene') press = setTimeout(() => (pointer.holding = true), HOLD_AFTER_MS);
+    finger = e.pointerType === 'mouse' ? null : { x: e.clientX, y: e.clientY };
+    if (view === 'scene') armHold();
   });
   for (const type of ['pointerup', 'pointercancel'] as const) {
     stage.addEventListener(type, (e) => {
       clearTimeout(press);
       if (pointer.holding) pointer.moved = performance.now() - 300;
       pointer.holding = false;
+      finger = null;
       // A lifted finger takes the torch with it.
       if (e.pointerType === 'touch' && view === 'dark') pointer.used = false;
     });
@@ -522,10 +648,20 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
 
   addEventListener('resize', () => {
     dirty = true;
-    if (!poster.hidden) fitTitle();
-    if (view === 'lineup') fitPanels();
+    if (!poster.hidden) {
+      fitTitle();
+      wordsAt = pan.offsetTop;
+    }
+    if (view === 'lineup') {
+      // A phone turned on its side stands its line-up anew.
+      if (builtUpright !== upright()) buildLineup();
+      fitPanels();
+    }
     if (view === 'end') fitReel();
+    if (view === 'dark') hideObject();
+    if (!renderer) paint();
   });
+  canvas.addEventListener('webglcontextlost', toPictures);
 
   // A page the browser kept whole holds the progress of when it was left, and its next save would overwrite what
   // was saved since; loading it anew reads that. With storage blocked only the page itself remembers.
@@ -538,10 +674,8 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
     lineup();
   });
 
-  // The object hides somewhere in the right half, clear of the words.
-  const r = Math.random();
-  spot[0] = (sheet.clientWidth / sheet.clientHeight) * (0.28 + 0.3 * r);
-  spot[1] = 0.02 + 0.16 * ((r * 7) % 1);
+  if (!renderer) root.dataset.pictures = 'true';
+  hideObject();
   if (seen.size) {
     opening.hidden = true;
     lineup();
@@ -549,6 +683,12 @@ export function mount(root: HTMLElement, scenes: PanelScene[]) {
     void document.fonts.ready.then(() => view === 'lineup' && fitPanels());
   } else {
     show('dark');
+    // The words' height settles when their typeface arrives, and the hiding place goes by it.
+    void document.fonts.ready.then(() => {
+      if (view !== 'dark') return;
+      hideObject();
+      if (!renderer) paint();
+    });
   }
   requestAnimationFrame(loop);
 }
